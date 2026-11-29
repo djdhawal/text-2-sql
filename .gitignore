@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Databases
+*.sqlite
+*.sqlite3
+*.db
+
+# Data: ignore everything except the small shared files
+data/*
+!data/.gitkeep
+!data/spider_dev_100.jsonl
+!data/preds/
+data/preds/*
+!data/preds/gold_as_pred.jsonl
+
+# Raw dataset folders / archives (wherever they land)
+spider/
+spider_data/
+bird/
+*.zip

@@ -1,0 +1,4 @@
+# Library code in t2s/ and scripts/ is stdlib-only (Python 3.10+).
+# These are only for development and the Colab notebook.
+pytest      # running tests/
+gdown       # notebook: downloading the Spider release from Google Drive
