@@ -57,10 +57,11 @@ Execution accuracy from `scripts/score.py` (Track A's quick scorer: results comp
 
 | Model | Spider dev | Spider-Syn | Spider-Realistic | Spider-DK |
 |---|---|---|---|---|
-| Base, zero-shot (4-bit) | 56.5% | 42.5% | 47.8% | 43.6% |
+| Base, zero-shot | 57.8% | 44.8% | 47.8% | 45.3% |
 | Fine-tuned on Spider (`spider_1p5b_plain`) | **69.3%** | **54.5%** | **59.1%** | **55.4%** |
+| Gain | +11.5 | +9.7 | +11.2 | +10.1 |
 
-Fine-tuning adds 11–13 points on every set. The robustness sets stay 10–15 points below Spider dev. The base row will be re-run in fp16 (the fine-tuned models generate in fp16 with the LoRA merged), so both rows use the same precision.
+Both rows generate in fp16 (the fine-tuned model with its LoRA merged), greedy, from the same prompt. Fine-tuning adds about 10–11 points on every set; the robustness sets stay 10–15 points below Spider dev. (The base model in 4-bit scored 1–2 points lower: 56.5 / 42.5 / 47.8 / 43.6.)
 
 ## Throughput notes (T4)
 
