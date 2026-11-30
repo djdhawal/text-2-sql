@@ -49,7 +49,7 @@ All runs: Qwen2.5-Coder-1.5B, QLoRA (4-bit base), 1 epoch, effective batch 16 (m
 |---|---|---|---|
 | `spider_1p5b_plain` | `spider_train` (8,550) | SQL | done: 535 steps, 127 min, final loss ~0.10 |
 | `spider_1p5b_sv` | `spider_train_sv` (8,386 kept: 164 rows over 3,072 tokens dropped) | SQL | done: 525 steps, 216 min, train loss 0.177 |
-| `spider_1p5b_plan` | `spider_train` + plans | plan, then SQL (exploratory) | queued |
+| `spider_1p5b_plan` | `spider_train` (8,550) + sqlglot plans | plan, then SQL (exploratory) | done: 535 steps, 140 min, train loss 0.089 |
 
 ## Results so far
 
@@ -62,6 +62,8 @@ Execution accuracy from `scripts/score.py` (Track A's quick scorer: results comp
 | Gain | +11.5 | +9.7 | +11.2 | +10.1 |
 | Fine-tuned with sample values (`spider_1p5b_sv`, `_sv` eval files) | 69.5% | **58.4%** | **62.8%** | **60.9%** |
 | Sample values vs plain | +0.2 | +4.0 | +3.7 | +5.4 |
+| Plan, then SQL (`spider_1p5b_plan`, exploratory) | 69.3% | 54.8% | 58.7% | 55.2% |
+| Plan vs plain | +0.0 | +0.4 | -0.4 | -0.2 |
 
 **Sample-values ablation:** no effect on Spider dev, but a gain on every robustness set, where questions use synonyms, omit column names or need domain knowledge. Example values in the schema help the model find the right column when the question doesn't name it.
 
@@ -71,6 +73,9 @@ Paired test (exact McNemar, `scripts/compare_models.py`), counting questions onl
 |---|---|---|---|---|
 | Fine-tuned vs base | +119, p < 0.0001 | +100, p < 0.0001 | +57, p < 0.0001 | +54, p < 0.0001 |
 | Sample values vs plain | +2, p = 0.93 | +41, p = 0.003 | +19, p = 0.06 | +29, p = 0.002 |
+| Plan, then SQL vs plain | +0, p = 1.00 | +4, p = 0.84 | -2, p = 0.92 | -1, p = 1.00 |
+
+**Plan-then-SQL (DAG) run:** the model learns to write the plan (lower train loss, since plans are predictable from the SQL), but the plan adds nothing to execution accuracy on any set. The two models disagree on about 9% of dev questions and split those evenly. The plan is derived from the gold SQL, so it gives the model no information beyond the SQL itself. Not worth pursuing further within the plan's scope (DAG/IR is listed as out of scope).
 
 Caveats: one training run per setting, so the test covers question sampling, not seed-to-seed variation. The sample-values run trained on 1.9% fewer rows (the largest schemas did not fit in 3,072 tokens), which if anything works against it.
 
