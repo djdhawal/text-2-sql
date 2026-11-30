@@ -1,6 +1,6 @@
 # Text-to-SQL Final Project: Scope
 
-Nov 10, 2026 · @dhawal · **Dates revised Nov 29, 2026**: every date moved 17 days later; scope unchanged.
+Nov 10, 2026 · @dhawal · **Dates revised Nov 29, 2026**: timeline compressed to finish Dec 6; scope unchanged.
 
 ## Summary
 
@@ -64,7 +64,7 @@ Data flows A → C → D → B: A builds prompts, C trains on them, D generates 
 - Loaders for Spider, BIRD, Spider-Syn, Spider-Realistic and Spider-DK, all writing the example format
 - Schema serializer with a sample-values flag (the ablation)
 - Leakage check: no evaluation database or near-duplicate question in training
-- After Dec 9: stretch datasets (KaggleDBQA as an extra unseen-database eval first, then extra training data), and lead the error analysis
+- After Dec 2: stretch datasets (KaggleDBQA as an extra unseen-database eval first, then extra training data), and lead the error analysis
 
 ### Track B: Evaluation harness
 
@@ -88,24 +88,24 @@ Data flows A → C → D → B: A builds prompts, C trains on them, D generates 
 
 ## Milestones
 
-A milestone counts as done only when the person in the sign-off column has run it on their side. The Dec 3 gold-as-prediction check matters most: if evaluation is wrong, every later number is wrong.
+A milestone counts as done only when the person in the sign-off column has run it on their side. The Dec 1 gold-as-prediction check matters most: if evaluation is wrong, every later number is wrong.
 
 | Due | Deliverable | Owner | Signed off by | Status |
 | --- | --- | --- | --- | --- |
 | Nov 29, 2026 | Agree on the two file formats | All | All | Not started |
 | Nov 30, 2026 | 100 Spider dev rows in real format | A | B, D | Not started |
-| Dec 3, 2026 | Eval scores gold-as-prediction at ~100% | B | All | Not started |
-| Dec 3, 2026 | Training runs end to end on hand-made samples | C | D | Not started |
-| Dec 3, 2026 | Inference writes predictions for 100 rows | D | B | Not started |
-| Dec 9, 2026 | All datasets + sample-values variant | A | C | Not started |
-| Dec 9, 2026 | Zero-shot numbers on Spider and BIRD dev | D, B | All | Not started |
-| Dec 16, 2026 | Spider-only and Spider + BIRD checkpoints | C | D | Not started |
-| Dec 16, 2026 | Retry loop working on zero-shot outputs | D | B | Not started |
-| Dec 16, 2026 | Stretch data ready, or dropped | A | C | Not started |
-| Dec 22, 2026 | Ablation checkpoint | C | D | Not started |
-| Dec 22, 2026 | Full results table frozen | B | All | Not started |
-| Dec 25, 2026 | Error analysis: 100 failures, 25 per person | A leads | D | Not started |
-| Dec 30, 2026 | Report done, each person writes their track's section | D leads | All | Not started |
+| Dec 1, 2026 | Eval scores gold-as-prediction at ~100% | B | All | Not started |
+| Dec 1, 2026 | Training runs end to end on hand-made samples | C | D | Not started |
+| Dec 1, 2026 | Inference writes predictions for 100 rows | D | B | Not started |
+| Dec 2, 2026 | All datasets + sample-values variant | A | C | Not started |
+| Dec 2, 2026 | Zero-shot numbers on Spider and BIRD dev | D, B | All | Not started |
+| Dec 3, 2026 | Spider-only and Spider + BIRD checkpoints | C | D | Not started |
+| Dec 3, 2026 | Retry loop working on zero-shot outputs | D | B | Not started |
+| Dec 3, 2026 | Stretch data ready, or dropped | A | C | Not started |
+| Dec 4, 2026 | Ablation checkpoint | C | D | Not started |
+| Dec 4, 2026 | Full results table frozen | B | All | Not started |
+| Dec 5, 2026 | Error analysis: 100 failures, 25 per person | A leads | D | Not started |
+| Dec 6, 2026 | Report done, each person writes their track's section | D leads | All | Not started |
 
 ## Rules, cuts and out of scope
 
@@ -113,12 +113,11 @@ A milestone counts as done only when the person in the sign-off column has run i
 
 - One prompt format, owned by Track A; every dataset goes through A's serializer.
 - No evaluation database ever appears in training.
-- Christmas is Fri Dec 25, so front-load that week's work.
-- If training slips, A helps C with runs after Dec 9.
+- If training slips, A helps C with runs after Dec 2.
 
 **Cut order if time runs short**
 
-1. Stretch datasets (hard cut-off Dec 16)
+1. Stretch datasets (hard cut-off Dec 3)
 2. Sample-values ablation
 3. Execute-and-retry loop
 

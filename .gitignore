@@ -24,3 +24,6 @@ spider/
 spider_data/
 bird/
 *.zip
+
+# Local reference copy of the plan (README.md holds the current version)
+Text-to-SQL Final Project Scope.pdf
