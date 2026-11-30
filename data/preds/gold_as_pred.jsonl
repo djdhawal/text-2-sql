@@ -1,0 +1,100 @@
+{"id": "spider_dev_0000", "pred_sql": "SELECT count(*) FROM singer", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0001", "pred_sql": "SELECT count(*) FROM singer", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0002", "pred_sql": "SELECT name ,  country ,  age FROM singer ORDER BY age DESC", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0003", "pred_sql": "SELECT name ,  country ,  age FROM singer ORDER BY age DESC", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0004", "pred_sql": "SELECT avg(age) ,  min(age) ,  max(age) FROM singer WHERE country  =  'France'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0005", "pred_sql": "SELECT avg(age) ,  min(age) ,  max(age) FROM singer WHERE country  =  'France'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0006", "pred_sql": "SELECT song_name ,  song_release_year FROM singer ORDER BY age LIMIT 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0007", "pred_sql": "SELECT song_name ,  song_release_year FROM singer ORDER BY age LIMIT 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0008", "pred_sql": "SELECT DISTINCT country FROM singer WHERE age  >  20", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0009", "pred_sql": "SELECT DISTINCT country FROM singer WHERE age  >  20", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0010", "pred_sql": "SELECT country ,  count(*) FROM singer GROUP BY country", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0011", "pred_sql": "SELECT country ,  count(*) FROM singer GROUP BY country", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0012", "pred_sql": "SELECT song_name FROM singer WHERE age  >  (SELECT avg(age) FROM singer)", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0013", "pred_sql": "SELECT song_name FROM singer WHERE age  >  (SELECT avg(age) FROM singer)", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0014", "pred_sql": "SELECT LOCATION ,  name FROM stadium WHERE capacity BETWEEN 5000 AND 10000", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0015", "pred_sql": "SELECT LOCATION ,  name FROM stadium WHERE capacity BETWEEN 5000 AND 10000", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0016", "pred_sql": "select max(capacity), average from stadium", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0017", "pred_sql": "select avg(capacity) ,  max(capacity) from stadium", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0018", "pred_sql": "SELECT name ,  capacity FROM stadium ORDER BY average DESC LIMIT 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0019", "pred_sql": "SELECT name ,  capacity FROM stadium ORDER BY average DESC LIMIT 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0020", "pred_sql": "SELECT count(*) FROM concert WHERE YEAR  =  2014 OR YEAR  =  2015", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0021", "pred_sql": "SELECT count(*) FROM concert WHERE YEAR  =  2014 OR YEAR  =  2015", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0022", "pred_sql": "SELECT T2.name ,  count(*) FROM concert AS T1 JOIN stadium AS T2 ON T1.stadium_id  =  T2.stadium_id GROUP BY T1.stadium_id", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0023", "pred_sql": "SELECT T2.name ,  count(*) FROM concert AS T1 JOIN stadium AS T2 ON T1.stadium_id  =  T2.stadium_id GROUP BY T1.stadium_id", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0024", "pred_sql": "SELECT T2.name ,  T2.capacity FROM concert AS T1 JOIN stadium AS T2 ON T1.stadium_id  =  T2.stadium_id WHERE T1.year  >=  2014 GROUP BY T2.stadium_id ORDER BY count(*) DESC LIMIT 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0025", "pred_sql": "select t2.name ,  t2.capacity from concert as t1 join stadium as t2 on t1.stadium_id  =  t2.stadium_id where t1.year  >  2013 group by t2.stadium_id order by count(*) desc limit 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0026", "pred_sql": "SELECT YEAR FROM concert GROUP BY YEAR ORDER BY count(*) DESC LIMIT 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0027", "pred_sql": "SELECT YEAR FROM concert GROUP BY YEAR ORDER BY count(*) DESC LIMIT 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0028", "pred_sql": "SELECT name FROM stadium WHERE stadium_id NOT IN (SELECT stadium_id FROM concert)", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0029", "pred_sql": "SELECT name FROM stadium WHERE stadium_id NOT IN (SELECT stadium_id FROM concert)", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0030", "pred_sql": "SELECT country FROM singer WHERE age  >  40 INTERSECT SELECT country FROM singer WHERE age  <  30", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0031", "pred_sql": "SELECT name FROM stadium EXCEPT SELECT T2.name FROM concert AS T1 JOIN stadium AS T2 ON T1.stadium_id  =  T2.stadium_id WHERE T1.year  =  2014", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0032", "pred_sql": "SELECT name FROM stadium EXCEPT SELECT T2.name FROM concert AS T1 JOIN stadium AS T2 ON T1.stadium_id  =  T2.stadium_id WHERE T1.year  =  2014", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0033", "pred_sql": "SELECT T2.concert_name ,  T2.theme ,  count(*) FROM singer_in_concert AS T1 JOIN concert AS T2 ON T1.concert_id  =  T2.concert_id GROUP BY T2.concert_id", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0034", "pred_sql": "select t2.concert_name ,  t2.theme ,  count(*) from singer_in_concert as t1 join concert as t2 on t1.concert_id  =  t2.concert_id group by t2.concert_id", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0035", "pred_sql": "SELECT T2.name ,  count(*) FROM singer_in_concert AS T1 JOIN singer AS T2 ON T1.singer_id  =  T2.singer_id GROUP BY T2.singer_id", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0036", "pred_sql": "SELECT T2.name ,  count(*) FROM singer_in_concert AS T1 JOIN singer AS T2 ON T1.singer_id  =  T2.singer_id GROUP BY T2.singer_id", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0037", "pred_sql": "SELECT T2.name FROM singer_in_concert AS T1 JOIN singer AS T2 ON T1.singer_id  =  T2.singer_id JOIN concert AS T3 ON T1.concert_id  =  T3.concert_id WHERE T3.year  =  2014", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0038", "pred_sql": "SELECT T2.name FROM singer_in_concert AS T1 JOIN singer AS T2 ON T1.singer_id  =  T2.singer_id JOIN concert AS T3 ON T1.concert_id  =  T3.concert_id WHERE T3.year  =  2014", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0039", "pred_sql": "SELECT name ,  country FROM singer WHERE song_name LIKE '%Hey%'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0040", "pred_sql": "SELECT name ,  country FROM singer WHERE song_name LIKE '%Hey%'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0041", "pred_sql": "SELECT T2.name ,  T2.location FROM concert AS T1 JOIN stadium AS T2 ON T1.stadium_id  =  T2.stadium_id WHERE T1.Year  =  2014 INTERSECT SELECT T2.name ,  T2.location FROM concert AS T1 JOIN stadium AS T2 ON T1.stadium_id  =  T2.stadium_id WHERE T1.Year  =  2015", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0042", "pred_sql": "SELECT T2.name ,  T2.location FROM concert AS T1 JOIN stadium AS T2 ON T1.stadium_id  =  T2.stadium_id WHERE T1.Year  =  2014 INTERSECT SELECT T2.name ,  T2.location FROM concert AS T1 JOIN stadium AS T2 ON T1.stadium_id  =  T2.stadium_id WHERE T1.Year  =  2015", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0043", "pred_sql": "select count(*) from concert where stadium_id = (select stadium_id from stadium order by capacity desc limit 1)", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0044", "pred_sql": "select count(*) from concert where stadium_id = (select stadium_id from stadium order by capacity desc limit 1)", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0045", "pred_sql": "SELECT count(*) FROM pets WHERE weight  >  10", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0046", "pred_sql": "SELECT count(*) FROM pets WHERE weight  >  10", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0047", "pred_sql": "SELECT weight FROM pets ORDER BY pet_age LIMIT 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0048", "pred_sql": "SELECT weight FROM pets ORDER BY pet_age LIMIT 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0049", "pred_sql": "SELECT max(weight) ,  petType FROM pets GROUP BY petType", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0050", "pred_sql": "SELECT max(weight) ,  petType FROM pets GROUP BY petType", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0051", "pred_sql": "SELECT count(*) FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid WHERE T1.age  >  20", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0052", "pred_sql": "SELECT count(*) FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid WHERE T1.age  >  20", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0053", "pred_sql": "SELECT count(*) FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T2.petid  =  T3.petid WHERE T1.sex  =  'F' AND T3.pettype  =  'dog'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0054", "pred_sql": "SELECT count(*) FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T2.petid  =  T3.petid WHERE T1.sex  =  'F' AND T3.pettype  =  'dog'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0055", "pred_sql": "SELECT count(DISTINCT pettype) FROM pets", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0056", "pred_sql": "SELECT count(DISTINCT pettype) FROM pets", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0057", "pred_sql": "SELECT DISTINCT T1.Fname FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat' OR T3.pettype  =  'dog'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0058", "pred_sql": "SELECT DISTINCT T1.Fname FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat' OR T3.pettype  =  'dog'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0059", "pred_sql": "select t1.fname from student as t1 join has_pet as t2 on t1.stuid  =  t2.stuid join pets as t3 on t3.petid  =  t2.petid where t3.pettype  =  'cat' intersect select t1.fname from student as t1 join has_pet as t2 on t1.stuid  =  t2.stuid join pets as t3 on t3.petid  =  t2.petid where t3.pettype  =  'dog'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0060", "pred_sql": "SELECT T1.Fname FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat' INTERSECT SELECT T1.Fname FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'dog'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0061", "pred_sql": "SELECT major ,  age FROM student WHERE stuid NOT IN (SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat')", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0062", "pred_sql": "SELECT major ,  age FROM student WHERE stuid NOT IN (SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat')", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0063", "pred_sql": "SELECT stuid FROM student EXCEPT SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0064", "pred_sql": "SELECT stuid FROM student EXCEPT SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0065", "pred_sql": "SELECT T1.fname ,  T1.age FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'dog' AND T1.stuid NOT IN (SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat')", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0066", "pred_sql": "SELECT T1.fname ,  T1.age FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'dog' AND T1.stuid NOT IN (SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat')", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0067", "pred_sql": "SELECT pettype ,  weight FROM pets ORDER BY pet_age LIMIT 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0068", "pred_sql": "SELECT pettype ,  weight FROM pets ORDER BY pet_age LIMIT 1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0069", "pred_sql": "SELECT petid ,  weight FROM pets WHERE pet_age  >  1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0070", "pred_sql": "SELECT petid ,  weight FROM pets WHERE pet_age  >  1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0071", "pred_sql": "SELECT avg(pet_age) ,  max(pet_age) ,  pettype FROM pets GROUP BY pettype", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0072", "pred_sql": "SELECT avg(pet_age) ,  max(pet_age) ,  pettype FROM pets GROUP BY pettype", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0073", "pred_sql": "SELECT avg(weight) ,  pettype FROM pets GROUP BY pettype", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0074", "pred_sql": "SELECT avg(weight) ,  pettype FROM pets GROUP BY pettype", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0075", "pred_sql": "SELECT DISTINCT T1.fname ,  T1.age FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0076", "pred_sql": "SELECT DISTINCT T1.fname ,  T1.age FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0077", "pred_sql": "SELECT T2.petid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid WHERE T1.Lname  =  'Smith'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0078", "pred_sql": "SELECT T2.petid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid WHERE T1.Lname  =  'Smith'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0079", "pred_sql": "SELECT count(*) ,  T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid GROUP BY T1.stuid", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0080", "pred_sql": "select count(*) ,  t1.stuid from student as t1 join has_pet as t2 on t1.stuid  =  t2.stuid group by t1.stuid", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0081", "pred_sql": "SELECT T1.fname ,  T1.sex FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid GROUP BY T1.stuid HAVING count(*)  >  1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0082", "pred_sql": "SELECT T1.fname ,  T1.sex FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid GROUP BY T1.stuid HAVING count(*)  >  1", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0083", "pred_sql": "SELECT T1.lname FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pet_age  =  3 AND T3.pettype  =  'cat'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0084", "pred_sql": "SELECT T1.lname FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pet_age  =  3 AND T3.pettype  =  'cat'", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0085", "pred_sql": "select avg(age) from student where stuid not in (select stuid from has_pet)", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0086", "pred_sql": "select avg(age) from student where stuid not in (select stuid from has_pet)", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0087", "pred_sql": "SELECT count(*) FROM CONTINENTS;", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0088", "pred_sql": "SELECT count(*) FROM CONTINENTS;", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0089", "pred_sql": "SELECT T1.ContId ,  T1.Continent ,  count(*) FROM CONTINENTS AS T1 JOIN COUNTRIES AS T2 ON T1.ContId  =  T2.Continent GROUP BY T1.ContId;", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0090", "pred_sql": "SELECT T1.ContId ,  T1.Continent ,  count(*) FROM CONTINENTS AS T1 JOIN COUNTRIES AS T2 ON T1.ContId  =  T2.Continent GROUP BY T1.ContId;", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0091", "pred_sql": "SELECT count(*) FROM COUNTRIES;", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0092", "pred_sql": "SELECT count(*) FROM COUNTRIES;", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0093", "pred_sql": "SELECT T1.FullName ,  T1.Id ,  count(*) FROM CAR_MAKERS AS T1 JOIN MODEL_LIST AS T2 ON T1.Id  =  T2.Maker GROUP BY T1.Id;", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0094", "pred_sql": "SELECT T1.FullName ,  T1.Id ,  count(*) FROM CAR_MAKERS AS T1 JOIN MODEL_LIST AS T2 ON T1.Id  =  T2.Maker GROUP BY T1.Id;", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0095", "pred_sql": "SELECT T1.Model FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id ORDER BY T2.horsepower ASC LIMIT 1;", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0096", "pred_sql": "SELECT T1.Model FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id ORDER BY T2.horsepower ASC LIMIT 1;", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0097", "pred_sql": "SELECT T1.model FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id WHERE T2.Weight  <  (SELECT avg(Weight) FROM CARS_DATA)", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0098", "pred_sql": "SELECT T1.model FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id WHERE T2.Weight  <  (SELECT avg(Weight) FROM CARS_DATA)", "model_name": "gold", "attempt": 0}
+{"id": "spider_dev_0099", "pred_sql": "SELECT DISTINCT T1.Maker FROM CAR_MAKERS AS T1 JOIN MODEL_LIST AS T2 ON T1.Id  =  T2.Maker JOIN CAR_NAMES AS T3 ON T2.model  =  T3.model JOIN CARS_DATA AS T4 ON T3.MakeId  =  T4.id WHERE T4.year  =  '1970';", "model_name": "gold", "attempt": 0}
