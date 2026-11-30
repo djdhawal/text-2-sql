@@ -43,7 +43,36 @@ Spider-Syn, Spider-Realistic and Spider-DK are within a few tokens of Spider dev
 
 ## Runs
 
-| Run | Train file | Max len | Status |
+All runs: Qwen2.5-Coder-1.5B, QLoRA (4-bit base), 1 epoch, effective batch 16 (micro-batch 1 x accumulation 16), lr 2e-4 cosine, `--max-len 3072`, seed 42.
+
+| Run | Train file | Target | Status |
 |---|---|---|---|
-| `spider_1p5b_plain` | `spider_train` | 3072 | running |
-| `spider_1p5b_sv` | `spider_train_sv` | 3072 | queued after the plain run |
+| `spider_1p5b_plain` | `spider_train` (8,550) | SQL | done: 535 steps, 127 min, final loss ~0.10 |
+| `spider_1p5b_sv` | `spider_train_sv` (8,550) | SQL | running |
+| `spider_1p5b_plan` | `spider_train` + plans | plan, then SQL (exploratory) | queued |
+
+## Results so far
+
+Execution accuracy from `scripts/score.py` (Track A's quick scorer: results compared as multisets, in order only when the gold query has a top-level `ORDER BY`, no column reordering, so it can only be at or below the official test-suite metric). Track B's harness gives the reported numbers.
+
+| Model | Spider dev | Spider-Syn | Spider-Realistic | Spider-DK |
+|---|---|---|---|---|
+| Base, zero-shot (4-bit) | 56.5% | 42.5% | 47.8% | 43.6% |
+| Fine-tuned on Spider (`spider_1p5b_plain`) | **69.3%** | **54.5%** | **59.1%** | **55.4%** |
+
+Fine-tuning adds 11–13 points on every set. The robustness sets stay 10–15 points below Spider dev. The base row will be re-run in fp16 (the fine-tuned models generate in fp16 with the LoRA merged), so both rows use the same precision.
+
+## Throughput notes (T4)
+
+Measured on 12 steps of Spider train, effective batch 16:
+
+| Setup | s/step | Peak GPU memory |
+|---|---|---|
+| QLoRA, standard loss, micro-batch 1 | 14.0 | 6.4 GB |
+| QLoRA, target-only logits, micro-batch 8 | 13.5 | 9.9 GB |
+| LoRA on fp16 base, target-only logits, micro-batch 8 | 10.0 | 8.9 GB |
+| Any setup without gradient checkpointing, micro-batch 4 | out of memory | |
+
+The 4-bit kernels, not the batch size, limit QLoRA speed on a T4. LoRA on an fp16 base is 1.35x faster for this 1.5B model (`--base-precision fp16`), but the plan specifies QLoRA, so these runs keep it. The target-only loss (`--loss target`, the default) gives the same loss and gradients as the standard one (checked on GPU: 1.031540 vs 1.031540) with ~10x less logits memory.
+
+Running predictions alongside training keeps the GPU busy: with prediction at batch 8 and `--max-batch-tokens 8192`, training slows ~20% and prediction runs at ~1.5 examples/s. At batch 32 the GPU fills (14.4 GB) and training's paged optimizer spills to CPU memory (120 s/step), so keep prediction small while training runs.
