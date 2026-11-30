@@ -48,7 +48,7 @@ All runs: Qwen2.5-Coder-1.5B, QLoRA (4-bit base), 1 epoch, effective batch 16 (m
 | Run | Train file | Target | Status |
 |---|---|---|---|
 | `spider_1p5b_plain` | `spider_train` (8,550) | SQL | done: 535 steps, 127 min, final loss ~0.10 |
-| `spider_1p5b_sv` | `spider_train_sv` (8,550) | SQL | running |
+| `spider_1p5b_sv` | `spider_train_sv` (8,386 kept: 164 rows over 3,072 tokens dropped) | SQL | done: 525 steps, 216 min, train loss 0.177 |
 | `spider_1p5b_plan` | `spider_train` + plans | plan, then SQL (exploratory) | queued |
 
 ## Results so far
@@ -60,6 +60,19 @@ Execution accuracy from `scripts/score.py` (Track A's quick scorer: results comp
 | Base, zero-shot | 57.8% | 44.8% | 47.8% | 45.3% |
 | Fine-tuned on Spider (`spider_1p5b_plain`) | **69.3%** | **54.5%** | **59.1%** | **55.4%** |
 | Gain | +11.5 | +9.7 | +11.2 | +10.1 |
+| Fine-tuned with sample values (`spider_1p5b_sv`, `_sv` eval files) | 69.5% | **58.4%** | **62.8%** | **60.9%** |
+| Sample values vs plain | +0.2 | +4.0 | +3.7 | +5.4 |
+
+**Sample-values ablation:** no effect on Spider dev, but a gain on every robustness set, where questions use synonyms, omit column names or need domain knowledge. Example values in the schema help the model find the right column when the question doesn't name it.
+
+Paired test (exact McNemar, `scripts/compare_models.py`), counting questions only one model gets right:
+
+| Comparison | Spider dev | Syn | Realistic | DK |
+|---|---|---|---|---|
+| Fine-tuned vs base | +119, p < 0.0001 | +100, p < 0.0001 | +57, p < 0.0001 | +54, p < 0.0001 |
+| Sample values vs plain | +2, p = 0.93 | +41, p = 0.003 | +19, p = 0.06 | +29, p = 0.002 |
+
+Caveats: one training run per setting, so the test covers question sampling, not seed-to-seed variation. The sample-values run trained on 1.9% fewer rows (the largest schemas did not fit in 3,072 tokens), which if anything works against it.
 
 Both rows generate in fp16 (the fine-tuned model with its LoRA merged), greedy, from the same prompt. Fine-tuning adds about 10–11 points on every set; the robustness sets stay 10–15 points below Spider dev. (The base model in 4-bit scored 1–2 points lower: 56.5 / 42.5 / 47.8 / 43.6.)
 
