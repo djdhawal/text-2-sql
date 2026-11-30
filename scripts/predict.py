@@ -99,8 +99,13 @@ def build_predictions(examples: Sequence[ExampleRow], raw: Dict[str, str], targe
                           model_name=model_name, attempt=attempt) for ex in examples]
 
 
-def load_model(model_id: str, adapter: Optional[str]):
-    """4-bit NF4 base (fp16 compute) + optional PEFT adapter, and a left-padding tokenizer."""
+def load_model(model_id: str, adapter: Optional[str], precision: str = "fp16"):
+    """Base model + optional PEFT adapter, and a left-padding tokenizer.
+
+    precision "fp16" (default): fp16 base with the LoRA weights merged in, so generation runs plain
+    fp16 matmuls (several times faster than dequantizing 4-bit weights on every step; a 1.5B model is
+    ~3 GB). precision "4bit": the 4-bit NF4 base used in training, with the adapter kept separate.
+    """
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
@@ -109,15 +114,19 @@ def load_model(model_id: str, adapter: Optional[str]):
     tok.padding_side = "left"
     if tok.pad_token_id is None:
         tok.pad_token = tok.eos_token
-    bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
-                             bnb_4bit_compute_dtype=torch.float16)
     dtype_kw = "dtype" if "dtype" in inspect.signature(AutoModelForCausalLM.from_pretrained).parameters else "torch_dtype"
-    model = AutoModelForCausalLM.from_pretrained(model_id, quantization_config=bnb, device_map={"": 0},
-                                                 **{dtype_kw: torch.float16})
+    extra = {}
+    if precision == "4bit":
+        extra["quantization_config"] = BitsAndBytesConfig(
+            load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
+            bnb_4bit_compute_dtype=torch.float16)
+    model = AutoModelForCausalLM.from_pretrained(model_id, device_map={"": 0}, **{dtype_kw: torch.float16}, **extra)
     if adapter:
         from peft import PeftModel
 
         model = PeftModel.from_pretrained(model, adapter)
+        if precision == "fp16":
+            model = model.merge_and_unload()
     model.eval()
     return model, tok
 
@@ -155,8 +164,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--out", required=True)
     p.add_argument("--model-name", required=True)
     p.add_argument("--target-format", choices=TARGET_FORMATS, default=None)
-    p.add_argument("--batch", type=int, default=8)
-    p.add_argument("--max-batch-tokens", type=int, default=16384,
+    p.add_argument("--batch", type=int, default=64)
+    p.add_argument("--precision", choices=["fp16", "4bit"], default="fp16",
+                   help="fp16: merged fp16 weights (fast, default); 4bit: the NF4 base used in training")
+    p.add_argument("--max-batch-tokens", type=int, default=65536,
                    help="cap on padded prompt tokens per batch (long BIRD prompts get smaller batches)")
     p.add_argument("--max-new-tokens", type=int, default=None)
     p.add_argument("--limit", type=int, default=None, help="only the first N examples")
@@ -177,13 +188,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     raw = read_raw(raw_file) if args.resume else {}
     todo = [ex for ex in examples if ex.id not in raw]
     print(f"{len(examples)} examples | {len(examples) - len(todo)} already generated | model {args.model} "
-          f"| adapter {args.adapter} | format {args.target_format} | max_new_tokens {args.max_new_tokens}", flush=True)
+          f"| adapter {args.adapter} | {args.precision} | format {args.target_format} | max_new_tokens {args.max_new_tokens}", flush=True)
 
     hit_limit, t0 = 0, time.time()
     if todo:
         from transformers import GenerationConfig
 
-        model, tok = load_model(args.model, args.adapter)
+        model, tok = load_model(args.model, args.adapter, args.precision)
         stop = None
         if args.target_format == "sql" and not args.no_stop_strings and hasattr(GenerationConfig(), "stop_strings"):
             stop = SQL_STOP_STRINGS

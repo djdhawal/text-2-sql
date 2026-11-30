@@ -79,6 +79,41 @@ class Collator:
         return {"input_ids": torch.tensor(ids), "labels": torch.tensor(labels), "attention_mask": torch.tensor(mask)}
 
 
+def target_only_loss(model, input_ids, attention_mask, labels, num_items=None):
+    """Causal-LM cross-entropy computed only at target positions.
+
+    The standard forward computes vocabulary logits for every token (152k x seq_len x batch for
+    Qwen), although only the SQL tokens carry loss. Here the decoder returns hidden states and the
+    output layer runs on the target positions alone, which cuts the logits memory ~10x and lets the
+    micro-batch grow. Summed loss divided by ``num_items`` (target tokens in the whole accumulated
+    batch, from the Trainer) equals the standard token-averaged loss.
+    """
+    import torch.nn.functional as F
+
+    base = model.get_base_model() if hasattr(model, "get_base_model") else model
+    decoder = base.get_decoder() if hasattr(base, "get_decoder") else base.model
+    hidden = decoder(input_ids=input_ids, attention_mask=attention_mask, use_cache=False).last_hidden_state
+    shifted = labels[:, 1:]
+    mask = shifted.ne(IGNORE)
+    logits = base.lm_head(hidden[:, :-1][mask]).float()
+    loss = F.cross_entropy(logits, shifted[mask], reduction="sum")
+    denom = num_items if num_items is not None else mask.sum()
+    return loss / denom
+
+
+def make_trainer_class():
+    """Trainer subclass using target_only_loss (built lazily so this module imports without torch)."""
+    from transformers import Trainer
+
+    class TargetLossTrainer(Trainer):
+        def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
+            loss = target_only_loss(model, inputs["input_ids"], inputs["attention_mask"], inputs["labels"],
+                                    num_items_in_batch)
+            return (loss, None) if return_outputs else loss
+
+    return TargetLossTrainer
+
+
 def git_commit() -> str:
     try:
         return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
@@ -120,8 +155,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--max-len", type=int, default=2048)
     p.add_argument("--epochs", type=float, default=1.0)
     p.add_argument("--lr", type=float, default=2e-4)
-    p.add_argument("--batch", type=int, default=4, help="micro-batch per step")
-    p.add_argument("--grad-accum", type=int, default=4, help="effective batch = batch * grad-accum")
+    p.add_argument("--batch", type=int, default=8, help="micro-batch per step")
+    p.add_argument("--grad-accum", type=int, default=2, help="effective batch = batch * grad-accum")
+    p.add_argument("--loss", choices=["target", "full"], default="target",
+                   help="target: logits only at SQL positions (default, ~10x less memory); full: standard forward")
     p.add_argument("--lora-r", type=int, default=16)
     p.add_argument("--lora-alpha", type=int, default=32)
     p.add_argument("--lora-dropout", type=float, default=0.05)
@@ -202,7 +239,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         logging_steps=10, save_steps=args.save_steps, save_total_limit=2, report_to="none",
         remove_unused_columns=False, seed=args.seed, dataloader_num_workers=2, **version_kwargs,
     )
-    trainer = Trainer(model=model, args=targs, train_dataset=train, data_collator=Collator(tok.pad_token_id))
+    trainer_cls = make_trainer_class() if args.loss == "target" else Trainer
+    trainer = trainer_cls(model=model, args=targs, train_dataset=train, data_collator=Collator(tok.pad_token_id))
+    # The target loss is already divided by the accumulated batch's target-token count, so the
+    # Trainer must pass num_items_in_batch and must not divide by the accumulation steps again.
+    trainer.model_accepts_loss_kwargs = True
     has_ckpt = any(out.glob("checkpoint-*"))
     t0 = time.time()
     result = trainer.train(resume_from_checkpoint=True if (args.resume and has_ckpt) else None)
@@ -215,7 +256,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "target_format": args.target_format,
         "plan_format_version": PLAN_FORMAT_VERSION if args.target_format == "plan_sql" else None,
         "train_rows": len(rows), "kept": len(train), "dropped_over_max_len": dropped, "no_plan": no_plan,
-        "train_minutes": round(minutes, 1), "train_loss": result.training_loss,
+        "loss_impl": args.loss, "train_minutes": round(minutes, 1), "train_loss": result.training_loss,
         "global_steps": result.global_step, "gpu": torch.cuda.get_device_name(0),
         "peak_gpu_mem_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2),
     }
