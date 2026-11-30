@@ -243,6 +243,34 @@ def test_build_all_cleans_leaky_train_rows(data_root: Path, tmp_path: Path) -> N
     assert len(read_examples(out_dir / "spider_dev.jsonl")) == 2
 
 
+def test_build_all_clean_only_recleans_existing_files(data_root: Path, tmp_path: Path) -> None:
+    _write_json(data_root / "spider" / "train_spider.json", [
+        {"db_id": "concert", "question": "Countries of singers.", "query": "SELECT country FROM singer"},
+        {"db_id": "pets", "question": "Count pets.", "query": "SELECT count(*) FROM pet"},
+    ])
+    out_dir = tmp_path / "ex"
+    res = _run(BUILD_ALL, "--data-root", str(data_root), "--out-dir", str(out_dir), "--only", "spider",
+               "--keep-leaky-train")
+    assert res.returncode == 1  # built, leak left in place
+    assert len(read_examples(out_dir / "spider_train.jsonl")) == 3
+    before = (out_dir / "spider_dev.jsonl").read_text(encoding="utf-8")
+
+    # Re-clean without raw data: an empty data root must not matter.
+    res = _run(BUILD_ALL, "--clean-only", "--data-root", str(tmp_path / "no_raw"), "--out-dir", str(out_dir))
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert "==" in res.stdout and "spider_dev (eval)" not in res.stdout  # nothing rebuilt
+    for name in ("spider_train", "spider_train_sv"):
+        rows = read_examples(out_dir / f"{name}.jsonl")
+        assert [r.id for r in rows] == ["spider_train_0001", "spider_train_0002"]
+        assert [m["id"] for m in _meta(out_dir / f"{name}.meta.jsonl")] == [r.id for r in rows]
+    assert (out_dir / "spider_dev.jsonl").read_text(encoding="utf-8") == before
+
+    res = _run(BUILD_ALL, "--clean-only", "--out-dir", str(out_dir))
+    assert res.returncode == 0 and "nothing to clean" in res.stdout
+    res = _run(BUILD_ALL, "--clean-only", "--out-dir", str(tmp_path / "empty"))
+    assert res.returncode == 1 and "leakage check skipped" in res.stdout
+
+
 def test_build_all_empty_root_and_bad_only(tmp_path: Path) -> None:
     res = _run(BUILD_ALL, "--data-root", str(tmp_path / "nothing"), "--out-dir", str(tmp_path / "ex"))
     assert res.returncode == 0, res.stdout + res.stderr

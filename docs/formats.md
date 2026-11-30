@@ -270,7 +270,10 @@ python scripts/build_all.py --data-root data --out-dir data/examples
 #   --keep-bad-gold-train      keep training rows whose gold fails (default: drop them)
 #   --keep-leaky-train         report leakage but do not remove train rows (then exit 1 on db overlap)
 #   --limit 50                 first 50 rows per split (smoke test)
+#   --clean-only               build nothing; re-check and clean the files already in --out-dir
 ```
+
+`--clean-only` re-runs only the leakage check and cleaning on files that already exist, so a fix to the check can be applied without the 45-minute rebuild (`notebooks/track_a_reclean.ipynb` does this on the shared Drive folder).
 
 A missing dataset is skipped with a message. The exit code is 1 if a build failed or, after cleaning (or with `--keep-leaky-train`), a training database still overlaps an evaluation one.
 

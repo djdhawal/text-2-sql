@@ -93,6 +93,37 @@ def test_similar_schema_under_new_name() -> None:
     assert check_leakage(train, small).db_overlap == []
 
 
+def test_nested_type_parens_and_parens_in_names() -> None:
+    # Spider dev world_1 (MySQL-style types such as char(35), float(10,2)) vs BIRD train world
+    # (same tables, plain types). The first real Colab run missed this pair.
+    spider_world_1 = "\n".join([
+        "table city: ID (INTEGER, primary key), Name (char(35)), CountryCode (char(3)), District (char(20)), Population (INTEGER)",
+        "table country: Code (char(3), primary key), Name (char(52)), Continent (TEXT), Region (char(26)), "
+        "SurfaceArea (float(10,2)), IndepYear (INTEGER), Population (INTEGER), LifeExpectancy (float(3,1)), "
+        "GNP (float(10,2)), GNPOld (float(10,2)), LocalName (char(45)), GovernmentForm (char(45)), "
+        "HeadOfState (char(60)), Capital (INTEGER), Code2 (char(2))",
+        "table countrylanguage: CountryCode (char(3), primary key), Language (char(30), primary key), "
+        "IsOfficial (TEXT), Percentage (float(4,1))",
+    ])
+    bird_world = "\n".join([
+        "table City: ID (INTEGER, primary key), Name (TEXT), CountryCode (TEXT), District (TEXT), Population (INTEGER)",
+        "table Country: Code (TEXT, primary key), Name (TEXT), Continent (TEXT), Region (TEXT), SurfaceArea (REAL), "
+        "IndepYear (INTEGER), Population (INTEGER), LifeExpectancy (REAL), GNP (REAL), GNPOld (REAL), LocalName (TEXT), "
+        "GovernmentForm (TEXT), HeadOfState (TEXT), Capital (INTEGER), Code2 (TEXT)",
+        "table CountryLanguage: CountryCode (TEXT, primary key), Language (TEXT, primary key), IsOfficial (TEXT), Percentage (REAL)",
+    ])
+    cols = schema_columns(spider_world_1)
+    assert len(cols) == 24
+    assert ("country", "surfacearea") in cols and ("city", "name") in cols
+    assert schema_columns(bird_world) == cols
+    train = [row("bird_train_0000", "q a", "world", bird_world, "bird")]
+    eval_ = [row("spider_dev_0000", "q b", "world_1", spider_world_1 + " [examples: 'x']")]
+    assert check_leakage(train, eval_).db_overlap == [("world", "world_1", "similar schema")]
+    # BIRD names that contain parentheses keep them; only the trailing type group is dropped.
+    bird = "table frpm: CDSCode (TEXT, primary key), Enrollment (K-12) (REAL), Charter School (Y/N) (INTEGER)"
+    assert schema_columns(bird) == {("frpm", "cdscode"), ("frpm", "enrollment (k-12)"), ("frpm", "charter school (y/n)")}
+
+
 def test_leaky_train_ids() -> None:
     train = [row("t0", "q one", "f1"), row("t1", "q two", "f1"), row("t2", "how many cars", "ok", SCHEMA_B), row("t3", "q four", "ok", SCHEMA_B)]
     eval_ = [row("e0", "something", "F1"), row("e1", "How many cars?", "other", "table z: q (TEXT)")]
