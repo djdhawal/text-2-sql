@@ -63,7 +63,26 @@ SIMILAR_MIN_SHARED = 8
 SIMILAR_CONTAINMENT = 0.8
 # ", " that is not inside "(...)", i.e. between two columns of one table line.
 _COL_SPLIT_RE = re.compile(r", (?![^()]*\))")
-_ATTRS_RE = re.compile(r" \([^()]*\)$")
+
+
+def _column_name(col: str) -> str:
+    """Drop the trailing ``" (type[, primary key])"`` group from one serialized column.
+
+    The group is matched by balancing parentheses from the end, so nested types such as
+    ``char(35)`` or ``float(10,2)`` (Spider ``world_1``) and names that contain parentheses
+    such as ``Enrollment (K-12)`` (BIRD) are both handled.
+    """
+    if not col.endswith(")"):
+        return col
+    depth = 0
+    for i in range(len(col) - 1, -1, -1):
+        if col[i] == ")":
+            depth += 1
+        elif col[i] == "(":
+            depth -= 1
+            if depth == 0:
+                return col[:i - 1] if i > 0 and col[i - 1] == " " else col
+    return col
 
 
 @dataclass
@@ -104,7 +123,7 @@ def schema_columns(schema_text: str) -> Set[Tuple[str, str]]:
             continue
         table, cols = line[len("table "):].split(": ", 1)
         for col in _COL_SPLIT_RE.split(cols):
-            pairs.add((table.casefold(), _ATTRS_RE.sub("", col).casefold()))
+            pairs.add((table.casefold(), _column_name(col).casefold()))
     return pairs
 
 

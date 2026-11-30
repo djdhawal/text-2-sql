@@ -3,6 +3,7 @@
 Usage:
     python scripts/build_all.py [--data-root data] [--out-dir data/examples]
         [--only spider bird_dev ...] [--skip-sv] [--keep-bad-gold-train]
+    python scripts/build_all.py --clean-only --data-root DIR --out-dir DIR/examples
 
 For each (dataset, split) below whose raw files exist under --data-root it writes
 <out-dir>/<dataset>_<split>.jsonl and <dataset>_<split>_sv.jsonl, each with a
@@ -14,6 +15,8 @@ eval files. Spider and BIRD share some databases (e.g. Spider train formula_1 is
 BIRD dev formula_1), so by default every train file (plain and _sv) is then
 rewritten without the rows on an overlapping database and without near-duplicate
 questions, and the check is run again on the result (--keep-leaky-train skips this).
+--clean-only skips building and only runs the leakage check and cleaning on the example
+files already in --out-dir (for re-cleaning after a leakage-check fix; no raw data needed).
 Exit code 1 if a build failed or a train file still shares a database with an eval file.
 """
 
@@ -180,6 +183,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--keep-leaky-train", dest="clean_train", action="store_false",
                    help="do not remove train rows on overlapping databases or with near-duplicate questions")
     p.add_argument("--limit", type=int, default=None, help="only the first N rows per split (smoke tests)")
+    p.add_argument("--clean-only", action="store_true",
+                   help="do not build: only check and clean the example files already in --out-dir")
     args = p.parse_args(argv)
 
     data_root = Path(args.data_root) if args.data_root else be.default_data_root()
@@ -190,6 +195,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         if unknown:
             p.error(f"unknown --only name(s): {', '.join(unknown)}; choose from {', '.join(sorted(valid))}")
     jobs = [j for j in JOBS if not args.only or j.dataset in args.only or _name(j) in args.only]
+
+    if args.clean_only:
+        print(f"== leakage check (train vs eval) on existing files in {out_dir}", flush=True)
+        leak_rc, rewritten = run_leakage(out_dir, args.threshold, data_root, args.clean_train)
+        if leak_rc is None:
+            return 1
+        if leak_rc:
+            print("LEAKAGE: an evaluation database appears in training (see the leakage report above)")
+        elif rewritten:
+            print("train files cleaned: no evaluation database or near-duplicate question left in training")
+        else:
+            print("nothing to clean: no evaluation database or near-duplicate question in training")
+        return leak_rc
 
     built: List[Built] = []
     errors: List[str] = []

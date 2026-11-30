@@ -186,21 +186,27 @@ With `--sample-values`, each column also gets up to 3 distinct example values, f
 
 ## Example files
 
-| File | Use | Rows (approx.) |
-|---|---|---|
-| `spider_train[_sv].jsonl` | Training (Track C, Spider-only checkpoint) | ~8.7k, minus bad gold |
-| `bird_train[_sv].jsonl` | Training (Spider+BIRD checkpoint) | ~9.4k, minus bad gold |
-| `spider_dev[_sv].jsonl` | Evaluation | 1034 |
-| `bird_dev[_sv].jsonl` | Evaluation | ~1.5k |
-| `spider_syn_dev[_sv].jsonl` | Evaluation (synonyms) | 1034 |
-| `spider_realistic_dev[_sv].jsonl` | Evaluation (no explicit column mentions) | 508 |
-| `spider_dk_dev[_sv].jsonl` | Evaluation (domain knowledge) | 535 |
+Row counts are from the Nov 29 build (gold OK = gold SQL that executes within the timeout).
 
-All live in `data/examples/`, each with a `.meta.jsonl`. `_sv` files differ only in `schema_text` (sample values, the ablation); ids, questions and gold SQL are identical to the plain file.
+| File | Use | Rows | Gold OK | Size (plain / `_sv`) |
+|---|---|---|---|---|
+| `spider_train[_sv].jsonl` | Training (Track C, Spider-only checkpoint) | 8,550 | all (3 bad dropped) | 13.5 / 21.4 MB |
+| `bird_train[_sv].jsonl` | Training (Spider+BIRD checkpoint) | 9,067, about 8,970 after the `world` re-clean | all (361 bad dropped) | 29.5 / 60.4 MB |
+| `spider_dev[_sv].jsonl` | Evaluation | 1,034 | 1,034 | 1.3 / 2.2 MB |
+| `bird_dev[_sv].jsonl` | Evaluation | 1,534 | 1,532 | 4.0 / 8.9 MB |
+| `spider_syn_dev[_sv].jsonl` | Evaluation (synonyms) | 1,034 | 1,034 | 1.3 / 2.2 MB |
+| `spider_realistic_dev[_sv].jsonl` | Evaluation (no explicit column mentions) | 508 | 508 | 0.6 / 1.0 MB |
+| `spider_dk_dev[_sv].jsonl` | Evaluation (domain knowledge) | 535 | 534 | 0.7 / 1.2 MB |
+
+Training rows removed by the leakage check: 106 from Spider train (`formula_1`, `soccer_1`, 12 near-duplicate questions), plus the BIRD `world` rows in the re-clean (see "Leakage check").
+
+**Eval gold quirks (Track B decides how to score them, and reports it):** `bird_dev_0518` and `bird_dev_0701` take over 30 s on a Colab CPU; `spider_dk_dev_0076` has a gold query with a syntax error. They stay in the eval files.
+
+All are built into `data/examples/` and published to the shared Drive folder, each with a `.meta.jsonl`. `_sv` files differ only in `schema_text` (sample values, the ablation); ids, questions and gold SQL are identical to the plain file.
 
 Evaluation files keep every row, even if a gold query fails (the build reports the count). Training files drop rows whose gold SQL errors or exceeds the timeout (10 s for Spider, 30 s for BIRD).
 
-Files larger than about 50 MB (likely `bird_train_sv`) are not committed. They go in the shared Drive folder instead, and the notebook's summary says which ones.
+The example files are distributed through the shared Drive folder, not git (`bird_train_sv` is over 50 MB, and one copy avoids drift). Only `data/spider_dev_100.jsonl` and `data/preds/gold_as_pred.jsonl` are in the repo.
 
 ## Shared Drive folder
 
@@ -249,7 +255,7 @@ python scripts/check_leakage.py --train data/examples/spider_train.jsonl data/ex
 - `--write-clean OUT` writes the training rows minus every row on an overlapping train database and every near-duplicate train row (and a filtered `.meta.jsonl`). The exit code still describes the inputs.
 - The Spider variants share Spider's dev databases by design. That is eval vs eval and is fine; only train vs eval counts.
 
-**Spider and BIRD are not disjoint.** On the full data the check finds three overlaps (checked against the released `tables.json` files):
+**Spider and BIRD are not disjoint.** On the full data there are three overlaps (checked against the released `tables.json` files). The Nov 29 build caught the first two; the third was missed because of a parser bug, fixed afterwards, and its rows are removed by `notebooks/track_a_reclean.ipynb`:
 
 | Train db | Eval db | Reason |
 |---|---|---|
@@ -257,7 +263,7 @@ python scripts/check_leakage.py --train data/examples/spider_train.jsonl data/ex
 | Spider train `soccer_1` | BIRD dev `european_football_2` | similar schema (Kaggle European Soccer; BIRD adds `Match`) |
 | BIRD train `world` | Spider dev `world_1` | similar schema (MySQL `world` sample db) |
 
-`build_all.py` therefore removes those train rows by default (see below), so the committed `spider_train*.jsonl` and `bird_train*.jsonl` are the cleaned files and are what Track C trains on.
+`build_all.py` therefore removes those train rows by default (see below), so the `spider_train*.jsonl` and `bird_train*.jsonl` in the shared Drive folder are the cleaned files and are what Track C trains on.
 
 ## Making files
 
@@ -270,7 +276,10 @@ python scripts/build_all.py --data-root data --out-dir data/examples
 #   --keep-bad-gold-train      keep training rows whose gold fails (default: drop them)
 #   --keep-leaky-train         report leakage but do not remove train rows (then exit 1 on db overlap)
 #   --limit 50                 first 50 rows per split (smoke test)
+#   --clean-only               build nothing; re-check and clean the files already in --out-dir
 ```
+
+`--clean-only` re-runs only the leakage check and cleaning on files that already exist, so a fix to the check can be applied without the 45-minute rebuild (`notebooks/track_a_reclean.ipynb` does this on the shared Drive folder).
 
 A missing dataset is skipped with a message. The exit code is 1 if a build failed or, after cleaning (or with `--keep-leaky-train`), a training database still overlaps an evaluation one.
 

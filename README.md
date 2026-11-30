@@ -92,20 +92,33 @@ A milestone counts as done only when the person in the sign-off column has run i
 
 | Due | Deliverable | Owner | Signed off by | Status |
 | --- | --- | --- | --- | --- |
-| Nov 29, 2026 | Agree on the two file formats | All | All | Not started |
-| Nov 30, 2026 | 100 Spider dev rows in real format | A | B, D | Not started |
+| Nov 29, 2026 | Agree on the two file formats | All | All | Done Nov 29 ([docs/formats.md](docs/formats.md)) |
+| Nov 30, 2026 | 100 Spider dev rows in real format | A | B, D | Delivered Nov 29; awaiting sign-off (B, D) |
 | Dec 1, 2026 | Eval scores gold-as-prediction at ~100% | B | All | Not started |
 | Dec 1, 2026 | Training runs end to end on hand-made samples | C | D | Not started |
 | Dec 1, 2026 | Inference writes predictions for 100 rows | D | B | Not started |
-| Dec 2, 2026 | All datasets + sample-values variant | A | C | Not started |
+| Dec 2, 2026 | All datasets + sample-values variant | A | C | Delivered Nov 29 to the shared Drive folder; `world` re-clean pending ([PR #3](https://github.com/djdhawal/text-2-sql/pull/3)); awaiting sign-off (C) |
 | Dec 2, 2026 | Zero-shot numbers on Spider and BIRD dev | D, B | All | Not started |
 | Dec 3, 2026 | Spider-only and Spider + BIRD checkpoints | C | D | Not started |
 | Dec 3, 2026 | Retry loop working on zero-shot outputs | D | B | Not started |
-| Dec 3, 2026 | Stretch data ready, or dropped | A | C | Not started |
+| Dec 3, 2026 | Stretch data ready, or dropped | A | C | Not started (A proposes dropping it) |
 | Dec 4, 2026 | Ablation checkpoint | C | D | Not started |
 | Dec 4, 2026 | Full results table frozen | B | All | Not started |
 | Dec 5, 2026 | Error analysis: 100 failures, 25 per person | A leads | D | Not started |
 | Dec 6, 2026 | Report done, each person writes their track's section | D leads | All | Not started |
+
+Each owner updates the status of their own rows. Last updated Nov 29, 2026 (Track A rows).
+
+## Progress log
+
+Newest first.
+
+| Date | Track | What happened |
+| --- | --- | --- |
+| Nov 29 | A | Found that the leakage check missed BIRD train `world` ~ Spider dev `world_1` (a parser bug with types like `char(35)`). Fixed, with a re-clean notebook that removes about 95 `world` rows from `bird_train` on Drive ([PR #3](https://github.com/djdhawal/text-2-sql/pull/3)). |
+| Nov 29 | A | Built every dataset on Colab and published it to the shared Drive folder `text2sql_shared` (3.5 GB: example files plus eval databases). Spider train 8,550 rows, BIRD train 9,067, Spider dev 1,034, BIRD dev 1,534, Spider-Syn 1,034, Spider-Realistic 508, Spider-DK 535, each with a sample-values (`_sv`) version. Leakage check removed `formula_1`, `soccer_1` and 12 near-duplicate questions from training ([PR #2](https://github.com/djdhawal/text-2-sql/pull/2)). |
+| Nov 29 | A | Shared formats, schema serializer, Spider loader; `data/spider_dev_100.jsonl` and `data/preds/gold_as_pred.jsonl` committed for B and D ([PR #1](https://github.com/djdhawal/text-2-sql/pull/1)). |
+| Nov 29 | All | Timeline compressed to finish Dec 6; file formats agreed. |
 
 ## Rules, cuts and out of scope
 
@@ -134,6 +147,9 @@ Rows 1–3 of the results table plus error analysis are a complete project on th
 
 ## Repo
 
-- [docs/formats.md](docs/formats.md): the two JSONL formats, the `db_path` convention and the shared prompt template
-- [notebooks/track_a_step1.ipynb](notebooks/track_a_step1.ipynb): Colab notebook that downloads Spider and builds `data/spider_dev_100.jsonl` and `data/preds/gold_as_pred.jsonl`
-- `t2s/`: shared library (formats, schema serializer, dataset loaders); `scripts/`: command-line entry points
+- [docs/formats.md](docs/formats.md): the two JSONL formats, the `db_path` convention, the shared prompt template, the example files and the shared Drive folder
+- **Data:** the example files and eval databases are in the shared Google Drive folder `text2sql_shared` (ask Track A for access); set `T2S_DATA_ROOT` to it
+- [notebooks/track_a_step1.ipynb](notebooks/track_a_step1.ipynb): builds `data/spider_dev_100.jsonl` and `data/preds/gold_as_pred.jsonl`
+- [notebooks/track_a_datasets.ipynb](notebooks/track_a_datasets.ipynb): downloads every dataset, builds every example file, runs the leakage check and publishes to Drive
+- [notebooks/track_a_reclean.ipynb](notebooks/track_a_reclean.ipynb): re-runs the leakage cleaning on the Drive files without a rebuild
+- `t2s/`: shared library (formats, schema serializer, dataset loaders, leakage check); `scripts/`: command-line entry points (`build_all.py`, `build_examples.py`, `check_leakage.py`, `make_gold_as_pred.py`)
