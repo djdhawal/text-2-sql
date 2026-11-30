@@ -18,6 +18,7 @@ adapter in adapter/, run_config.json (args, prompt version, row counts, git comm
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import random
 import subprocess
@@ -135,8 +136,9 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
                              bnb_4bit_compute_dtype=torch.float16)
-    model = AutoModelForCausalLM.from_pretrained(args.model, quantization_config=bnb, torch_dtype=torch.float16,
-                                                 device_map={"": 0})
+    dtype_kw = "dtype" if "dtype" in inspect.signature(AutoModelForCausalLM.from_pretrained).parameters else "torch_dtype"
+    model = AutoModelForCausalLM.from_pretrained(args.model, quantization_config=bnb, device_map={"": 0},
+                                                 **{dtype_kw: torch.float16})
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
     model = get_peft_model(model, LoraConfig(
         r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=args.lora_dropout, bias="none", task_type="CAUSAL_LM",
@@ -146,14 +148,26 @@ def main(argv: Optional[List[str]] = None) -> int:
             prm.data = prm.data.float()
     model.print_trainable_parameters()
 
+    # transformers 5 renamed two arguments: warmup is a fractional warmup_steps, and length
+    # grouping is train_sampling_strategy. Pick whichever this version accepts.
+    accepted = inspect.signature(TrainingArguments.__init__).parameters
+    version_kwargs = {}
+    if "warmup_ratio" in accepted:
+        version_kwargs["warmup_ratio"] = 0.03
+    else:
+        version_kwargs["warmup_steps"] = 0.03
+    if "group_by_length" in accepted:
+        version_kwargs["group_by_length"] = True
+    else:
+        version_kwargs["train_sampling_strategy"] = "group_by_length"
     targs = TrainingArguments(
         output_dir=str(out), num_train_epochs=args.epochs, max_steps=args.max_steps,
         per_device_train_batch_size=args.batch, gradient_accumulation_steps=args.grad_accum,
-        learning_rate=args.lr, lr_scheduler_type="cosine", warmup_ratio=0.03, weight_decay=0.0,
+        learning_rate=args.lr, lr_scheduler_type="cosine", weight_decay=0.0,
         fp16=True, optim="paged_adamw_8bit", gradient_checkpointing=True,
-        gradient_checkpointing_kwargs={"use_reentrant": False}, group_by_length=True,
+        gradient_checkpointing_kwargs={"use_reentrant": False},
         logging_steps=10, save_steps=args.save_steps, save_total_limit=2, report_to="none",
-        remove_unused_columns=False, seed=args.seed, dataloader_num_workers=2,
+        remove_unused_columns=False, seed=args.seed, dataloader_num_workers=2, **version_kwargs,
     )
     trainer = Trainer(model=model, args=targs, train_dataset=train, data_collator=Collator(tok.pad_token_id))
     has_ckpt = any(out.glob("checkpoint-*"))
