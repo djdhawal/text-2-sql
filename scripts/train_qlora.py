@@ -1,0 +1,183 @@
+"""QLoRA fine-tuning on Track A example files, using the shared prompt (t2s.schema.build_prompt).
+
+Usage:
+    python scripts/train_qlora.py --model Qwen/Qwen2.5-Coder-1.5B \
+        --train data/examples/spider_train.jsonl [more files ...] --out runs/spider_only \
+        [--max-len 2048] [--epochs 1] [--limit 200] [--sample-file data/examples/spider_dev.jsonl --sample-n 10]
+
+Training text per row: build_prompt(schema_text, question) + gold_sql + EOS. Loss is on the
+SQL and EOS tokens only (prompt tokens are masked). Rows longer than --max-len are dropped,
+never truncated, and the count is logged. Written for a single T4 (fp16, no bf16 / FlashAttention):
+4-bit NF4 base, LoRA on every linear projection, gradient checkpointing, paged 8-bit AdamW.
+
+Outputs in --out: checkpoints (resumable after a spot-VM preemption with --resume), the final
+adapter in adapter/, run_config.json (args, prompt version, row counts, git commit) and, with
+--sample-file, sample_predictions.jsonl for eyeballing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Dict, List, Optional
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from t2s.formats import ExampleRow, read_examples  # noqa: E402
+from t2s.schema import PROMPT_VERSION, build_prompt  # noqa: E402
+
+IGNORE = -100
+
+
+def encode(rows: List[ExampleRow], tok, max_len: int) -> tuple:
+    """Tokenize rows into input_ids/labels with the prompt masked. Returns (examples, n_dropped)."""
+    prompts = tok([build_prompt(r.schema_text, r.question) for r in rows], add_special_tokens=False)["input_ids"]
+    targets = tok([r.gold_sql for r in rows], add_special_tokens=False)["input_ids"]
+    out, dropped = [], 0
+    for p, t in zip(prompts, targets):
+        t = t + [tok.eos_token_id]
+        if len(p) + len(t) > max_len:
+            dropped += 1
+            continue
+        out.append({"input_ids": p + t, "labels": [IGNORE] * len(p) + t})
+    return out, dropped
+
+
+class Collator:
+    """Right-pad a batch to its longest row; labels padded with -100."""
+
+    def __init__(self, pad_id: int):
+        self.pad_id = pad_id
+
+    def __call__(self, batch: List[Dict]) -> Dict:
+        import torch
+
+        n = max(len(b["input_ids"]) for b in batch)
+        ids = [b["input_ids"] + [self.pad_id] * (n - len(b["input_ids"])) for b in batch]
+        labels = [b["labels"] + [IGNORE] * (n - len(b["labels"])) for b in batch]
+        mask = [[1] * len(b["input_ids"]) + [0] * (n - len(b["input_ids"])) for b in batch]
+        return {"input_ids": torch.tensor(ids), "labels": torch.tensor(labels), "attention_mask": torch.tensor(mask)}
+
+
+def git_commit() -> str:
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                              cwd=Path(__file__).resolve().parent.parent).stdout.strip()
+    except OSError:
+        return ""
+
+
+def sample_predictions(model, tok, rows: List[ExampleRow], out: Path, max_new_tokens: int = 256) -> None:
+    """Greedy-decode a few rows and write {id, question, gold_sql, pred_sql} lines for eyeballing."""
+    import torch
+
+    model.eval()
+    with out.open("w", encoding="utf-8") as f:
+        for r in rows:
+            enc = tok(build_prompt(r.schema_text, r.question), return_tensors="pt", add_special_tokens=False).to(model.device)
+            with torch.no_grad():
+                gen = model.generate(**enc, max_new_tokens=max_new_tokens, do_sample=False,
+                                     eos_token_id=tok.eos_token_id, pad_token_id=tok.pad_token_id)
+            pred = tok.decode(gen[0, enc["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+            f.write(json.dumps({"id": r.id, "question": r.question, "gold_sql": r.gold_sql, "pred_sql": pred},
+                               ensure_ascii=False) + "\n")
+            print(f"[{r.id}] gold: {r.gold_sql}\n{' ' * (len(r.id) + 3)}pred: {pred}", flush=True)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--model", default="Qwen/Qwen2.5-Coder-1.5B")
+    p.add_argument("--train", nargs="+", required=True, help="example files (plain or _sv)")
+    p.add_argument("--out", required=True)
+    p.add_argument("--max-len", type=int, default=2048)
+    p.add_argument("--epochs", type=float, default=1.0)
+    p.add_argument("--lr", type=float, default=2e-4)
+    p.add_argument("--batch", type=int, default=4, help="micro-batch per step")
+    p.add_argument("--grad-accum", type=int, default=4, help="effective batch = batch * grad-accum")
+    p.add_argument("--lora-r", type=int, default=16)
+    p.add_argument("--lora-alpha", type=int, default=32)
+    p.add_argument("--lora-dropout", type=float, default=0.05)
+    p.add_argument("--limit", type=int, default=None, help="use only N random training rows (smoke test)")
+    p.add_argument("--max-steps", type=int, default=-1, help="stop after N optimizer steps (smoke test)")
+    p.add_argument("--save-steps", type=int, default=200)
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--resume", action="store_true", help="resume from the latest checkpoint in --out")
+    p.add_argument("--sample-file", default=None, help="after training, greedy-decode rows of this file")
+    p.add_argument("--sample-n", type=int, default=10)
+    args = p.parse_args(argv)
+
+    import torch
+    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    from transformers import (AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, Trainer,
+                              TrainingArguments)
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    random.seed(args.seed)
+
+    tok = AutoTokenizer.from_pretrained(args.model)
+    if tok.pad_token_id is None:
+        tok.pad_token = tok.eos_token
+
+    rows: List[ExampleRow] = [r for f in args.train for r in read_examples(f)]
+    random.shuffle(rows)
+    if args.limit:
+        rows = rows[: args.limit]
+    t0 = time.time()
+    train, dropped = encode(rows, tok, args.max_len)
+    print(f"train rows {len(rows)} | kept {len(train)} | dropped {dropped} longer than {args.max_len} tokens "
+          f"| tokenized in {time.time() - t0:.0f}s", flush=True)
+
+    bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
+                             bnb_4bit_compute_dtype=torch.float16)
+    model = AutoModelForCausalLM.from_pretrained(args.model, quantization_config=bnb, torch_dtype=torch.float16,
+                                                 device_map={"": 0})
+    model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    model = get_peft_model(model, LoraConfig(
+        r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=args.lora_dropout, bias="none", task_type="CAUSAL_LM",
+        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
+    for prm in model.parameters():  # fp16 AMP cannot unscale fp16 grads: keep the trainable LoRA weights in fp32
+        if prm.requires_grad:
+            prm.data = prm.data.float()
+    model.print_trainable_parameters()
+
+    targs = TrainingArguments(
+        output_dir=str(out), num_train_epochs=args.epochs, max_steps=args.max_steps,
+        per_device_train_batch_size=args.batch, gradient_accumulation_steps=args.grad_accum,
+        learning_rate=args.lr, lr_scheduler_type="cosine", warmup_ratio=0.03, weight_decay=0.0,
+        fp16=True, optim="paged_adamw_8bit", gradient_checkpointing=True,
+        gradient_checkpointing_kwargs={"use_reentrant": False}, group_by_length=True,
+        logging_steps=10, save_steps=args.save_steps, save_total_limit=2, report_to="none",
+        remove_unused_columns=False, seed=args.seed, dataloader_num_workers=2,
+    )
+    trainer = Trainer(model=model, args=targs, train_dataset=train, data_collator=Collator(tok.pad_token_id))
+    has_ckpt = any(out.glob("checkpoint-*"))
+    t0 = time.time()
+    result = trainer.train(resume_from_checkpoint=True if (args.resume and has_ckpt) else None)
+    minutes = (time.time() - t0) / 60
+    trainer.save_model(str(out / "adapter"))
+    tok.save_pretrained(str(out / "adapter"))
+
+    config = {
+        "args": vars(args), "prompt_version": PROMPT_VERSION, "git_commit": git_commit(),
+        "train_rows": len(rows), "kept": len(train), "dropped_over_max_len": dropped,
+        "train_minutes": round(minutes, 1), "train_loss": result.training_loss,
+        "global_steps": result.global_step, "gpu": torch.cuda.get_device_name(0),
+        "peak_gpu_mem_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2),
+    }
+    (out / "run_config.json").write_text(json.dumps(config, indent=1), encoding="utf-8")
+    print(json.dumps({k: v for k, v in config.items() if k != "args"}, indent=1), flush=True)
+
+    if args.sample_file:
+        sample = read_examples(args.sample_file)[: args.sample_n]
+        sample_predictions(model, tok, sample, out / "sample_predictions.jsonl")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
