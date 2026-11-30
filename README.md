@@ -117,7 +117,7 @@ Newest first.
 | --- | --- | --- |
 | Nov 30 | A (for C) | Exploratory plan-then-SQL run (the model writes a sqlglot query plan before the SQL): no gain over plain on any set. DAG/IR stays out of scope. |
 | Nov 30 | A (for C) | Sample-values ablation on Spider: same on Spider dev (69.5%), +4 to +5.4 points on Syn, Realistic and DK (significant on Syn and DK). |
-| Nov 30 | A (for C) | QLoRA fine-tune of Qwen2.5-Coder-1.5B on Spider train, one T4: Spider dev 57.8% zero-shot to 69.3% fine-tuned, +10 to +11.5 points on every robustness set. Details in [docs/training_notes.md](docs/training_notes.md). Adapters and predictions are in the GCP bucket (see Repo). |
+| Nov 30 | A (for C) | QLoRA fine-tune of Qwen2.5-Coder-1.5B on Spider train, one T4: Spider dev 57.8% zero-shot to 69.3% fine-tuned, +10 to +11.5 points on every robustness set. Details in [docs/training_notes.md](docs/training_notes.md). Adapters and predictions are in the shared Drive folder under `trained/`. |
 | Nov 29 | A | Found that the leakage check missed BIRD train `world` ~ Spider dev `world_1` (a parser bug with types like `char(35)`). Fixed, with a re-clean notebook that removes about 95 `world` rows from `bird_train` on Drive ([PR #3](https://github.com/djdhawal/text-2-sql/pull/3)). |
 | Nov 29 | A | Built every dataset on Colab and published it to the shared Drive folder `text2sql_shared` (3.5 GB: example files plus eval databases). Spider train 8,550 rows, BIRD train 9,067, Spider dev 1,034, BIRD dev 1,534, Spider-Syn 1,034, Spider-Realistic 508, Spider-DK 535, each with a sample-values (`_sv`) version. Leakage check removed `formula_1`, `soccer_1` and 12 near-duplicate questions from training ([PR #2](https://github.com/djdhawal/text-2-sql/pull/2)). |
 | Nov 29 | A | Shared formats, schema serializer, Spider loader; `data/spider_dev_100.jsonl` and `data/preds/gold_as_pred.jsonl` committed for B and D ([PR #1](https://github.com/djdhawal/text-2-sql/pull/1)). |
@@ -152,7 +152,7 @@ Rows 1–3 of the results table plus error analysis are a complete project on th
 
 - [docs/formats.md](docs/formats.md): the two JSONL formats, the `db_path` convention, the shared prompt template, the example files and the shared Drive folder
 - **Data:** the example files and eval databases are in the shared Google Drive folder `text2sql_shared` (ask Track A for access); set `T2S_DATA_ROOT` to it
-- **Trained models and predictions:** `gs://adsp-capstone-dhawal-t2s/trackc_runs/t2s_outputs_2026-11-30.tgz` (private bucket in project `adsp-capstone-dhawal`; ask Track A for read access). Contents and usage in [docs/training_notes.md](docs/training_notes.md#where-the-outputs-are)
+- **Trained models and predictions:** in the shared Drive folder under `text2sql_shared/trained/` (LoRA adapters and every prediction file; see [docs/training_notes.md](docs/training_notes.md#where-the-outputs-are)). Track A keeps the master copy in a private GCS bucket and publishes it with [notebooks/track_a_publish_models.ipynb](notebooks/track_a_publish_models.ipynb)
 - [docs/training_notes.md](docs/training_notes.md): prompt lengths, the QLoRA setup that fits a T4, every run and its results
 - [notebooks/track_a_step1.ipynb](notebooks/track_a_step1.ipynb): builds `data/spider_dev_100.jsonl` and `data/preds/gold_as_pred.jsonl`
 - [notebooks/track_a_datasets.ipynb](notebooks/track_a_datasets.ipynb): downloads every dataset, builds every example file, runs the leakage check and publishes to Drive

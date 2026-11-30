@@ -53,28 +53,24 @@ All runs: Qwen2.5-Coder-1.5B, QLoRA (4-bit base), 1 epoch, effective batch 16 (m
 
 ## Where the outputs are
 
-Everything from these runs is in one archive in a private GCS bucket (project `adsp-capstone-dhawal`, ask Track A for read access):
+Everything from these runs is in the shared Drive folder, under `text2sql_shared/trained/` (no GCP access needed; `README.txt` there explains the layout):
 
-```
-gcloud storage cp gs://adsp-capstone-dhawal-t2s/trackc_runs/t2s_outputs_2026-11-30.tgz .
-tar xzf t2s_outputs_2026-11-30.tgz
-```
-
-| Path in the archive | What it is |
+| Path | What it is |
 |---|---|
-| `runs/spider_1p5b_plain/`, `runs/spider_1p5b_sv/`, `runs/spider_1p5b_plan/` | Final LoRA adapter (`adapter/`), `run_config.json`, sample generations (intermediate checkpoints left out) |
-| `runs/*.log`, `runs/*.sh` | Training logs and the exact commands that were run |
-| `preds/<model>_<set>.jsonl` | Predictions in the shared PredictionRow format, ready for Track B's harness |
-| `preds/<model>_<set>.score.txt`, `.rows.jsonl` | Quick-scorer results, overall and per question |
+| `trained/runs/spider_1p5b_plain/`, `spider_1p5b_sv/`, `spider_1p5b_plan/` | Final LoRA adapter (`adapter/`), `run_config.json`, sample generations (intermediate checkpoints left out) |
+| `trained/runs/*.log`, `*.sh` | Training logs and the exact commands that were run |
+| `trained/preds/<model>_<set>.jsonl` | Predictions in the shared PredictionRow format, ready for Track B's harness |
+| `trained/preds/<model>_<set>.score.txt`, `.rows.jsonl` | Quick-scorer results, overall and per question |
 
-Model names: `base_fp16` (zero-shot), `spider_1p5b_plain`, `spider_1p5b_sv` (use the `_sv` eval files), `spider_1p5b_plan`. To predict with an adapter:
+Model names: `base_fp16` (zero-shot), `spider_1p5b_plain`, `spider_1p5b_sv` (use the `_sv` eval files), `spider_1p5b_plan` (needs `--target-format plan_sql`). To predict with an adapter on Colab (T4):
 
 ```
-python scripts/predict.py --adapter runs/spider_1p5b_plain/adapter \
-  --examples data/examples/spider_dev.jsonl --out preds/x.jsonl --model-name spider_1p5b_plain
+SHARED=/content/drive/MyDrive/text2sql_shared
+python scripts/predict.py --adapter $SHARED/trained/runs/spider_1p5b_plain/adapter \
+  --examples $SHARED/examples/spider_dev.jsonl --out preds/x.jsonl --model-name spider_1p5b_plain
 ```
 
-The training VM (`t2s-trackc-t4`, us-central1-a) is stopped with its disk kept. Start it with `gcloud compute instances start t2s-trackc-t4 --zone us-central1-a --project adsp-capstone-dhawal` and connect with `gcloud compute ssh ... --tunnel-through-iap`.
+Track A keeps the master copy in a private GCS bucket (`gs://adsp-capstone-dhawal-t2s/trackc_runs/t2s_outputs_2026-11-30.tgz`) and publishes it to Drive with [notebooks/track_a_publish_models.ipynb](../notebooks/track_a_publish_models.ipynb). The training VM (`t2s-trackc-t4`) is stopped with its disk kept, in case more runs are needed.
 
 ## Results so far
 
