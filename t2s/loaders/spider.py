@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 from t2s.formats import ExampleRow
 from t2s.schema import serialize_schema
@@ -67,6 +67,7 @@ def load_spider(
     limit: Optional[int] = None,
     sample_values: bool = False,
     data_root: Optional[PathLike] = None,
+    meta: Optional[List[Dict[str, Any]]] = None,
 ) -> List[ExampleRow]:
     """Load Spider examples as ``ExampleRow``s.
 
@@ -74,6 +75,8 @@ def load_spider(
     file order (for train, over train_spider.json + train_others.json).
     ``db_path`` is relative to ``data_root`` (default: ``spider_root.parent``).
     Schema text is serialized once per ``db_id``.
+    If ``meta`` is a list, one ``{"id": ...}`` dict is appended per returned row
+    (the sidecar ``.meta.jsonl`` record; Spider has no extra metadata).
     """
     spider_root = Path(spider_root)
     root = Path(data_root) if data_root is not None else spider_root.parent
@@ -101,4 +104,6 @@ def load_spider(
                 source="spider",
             )
         )
+        if meta is not None:
+            meta.append({"id": rows[-1].id})
     return rows
