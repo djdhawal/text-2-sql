@@ -157,6 +157,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--lr", type=float, default=2e-4)
     p.add_argument("--batch", type=int, default=8, help="micro-batch per step")
     p.add_argument("--grad-accum", type=int, default=2, help="effective batch = batch * grad-accum")
+    p.add_argument("--base-precision", choices=["4bit", "fp16"], default="4bit",
+                   help="4bit: QLoRA (NF4 base, the plan's method); fp16: LoRA on an fp16 base")
+    p.add_argument("--no-grad-ckpt", action="store_true", help="disable gradient checkpointing (faster, more memory)")
     p.add_argument("--loss", choices=["target", "full"], default="target",
                    help="target: logits only at SQL positions (default, ~10x less memory); full: standard forward")
     p.add_argument("--lora-r", type=int, default=16)
@@ -204,12 +207,19 @@ def main(argv: Optional[List[str]] = None) -> int:
     print(f"train rows {len(rows)} | kept {len(train)} | dropped {dropped} longer than {args.max_len} tokens "
           f"| tokenized in {time.time() - t0:.0f}s", flush=True)
 
-    bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
-                             bnb_4bit_compute_dtype=torch.float16)
     dtype_kw = "dtype" if "dtype" in inspect.signature(AutoModelForCausalLM.from_pretrained).parameters else "torch_dtype"
-    model = AutoModelForCausalLM.from_pretrained(args.model, quantization_config=bnb, device_map={"": 0},
-                                                 **{dtype_kw: torch.float16})
-    model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    grad_ckpt = not args.no_grad_ckpt
+    if args.base_precision == "4bit":  # QLoRA: frozen NF4 base
+        bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
+                                 bnb_4bit_compute_dtype=torch.float16)
+        model = AutoModelForCausalLM.from_pretrained(args.model, quantization_config=bnb, device_map={"": 0},
+                                                     **{dtype_kw: torch.float16})
+        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=grad_ckpt)
+    else:  # plain LoRA: frozen fp16 base (no 4-bit dequantization on every matmul)
+        model = AutoModelForCausalLM.from_pretrained(args.model, device_map={"": 0}, **{dtype_kw: torch.float16})
+        if grad_ckpt:
+            model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+            model.enable_input_require_grads()
     model = get_peft_model(model, LoraConfig(
         r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=args.lora_dropout, bias="none", task_type="CAUSAL_LM",
         target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
@@ -234,7 +244,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         output_dir=str(out), num_train_epochs=args.epochs, max_steps=args.max_steps,
         per_device_train_batch_size=args.batch, gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr, lr_scheduler_type="cosine", weight_decay=0.0,
-        fp16=True, optim="paged_adamw_8bit", gradient_checkpointing=True,
+        fp16=True, optim="paged_adamw_8bit", gradient_checkpointing=grad_ckpt,
         gradient_checkpointing_kwargs={"use_reentrant": False},
         logging_steps=10, save_steps=args.save_steps, save_total_limit=2, report_to="none",
         remove_unused_columns=False, seed=args.seed, dataloader_num_workers=2, **version_kwargs,
@@ -256,7 +266,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "target_format": args.target_format,
         "plan_format_version": PLAN_FORMAT_VERSION if args.target_format == "plan_sql" else None,
         "train_rows": len(rows), "kept": len(train), "dropped_over_max_len": dropped, "no_plan": no_plan,
-        "loss_impl": args.loss, "train_minutes": round(minutes, 1), "train_loss": result.training_loss,
+        "loss_impl": args.loss, "base_precision": args.base_precision, "grad_ckpt": not args.no_grad_ckpt, "train_minutes": round(minutes, 1), "train_loss": result.training_loss,
         "global_steps": result.global_step, "gpu": torch.cuda.get_device_name(0),
         "peak_gpu_mem_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2),
     }
