@@ -51,6 +51,31 @@ All runs: Qwen2.5-Coder-1.5B, QLoRA (4-bit base), 1 epoch, effective batch 16 (m
 | `spider_1p5b_sv` | `spider_train_sv` (8,386 kept: 164 rows over 3,072 tokens dropped) | SQL | done: 525 steps, 216 min, train loss 0.177 |
 | `spider_1p5b_plan` | `spider_train` (8,550) + sqlglot plans | plan, then SQL (exploratory) | done: 535 steps, 140 min, train loss 0.089 |
 
+## Where the outputs are
+
+Everything from these runs is in one archive in a private GCS bucket (project `adsp-capstone-dhawal`, ask Track A for read access):
+
+```
+gcloud storage cp gs://adsp-capstone-dhawal-t2s/trackc_runs/t2s_outputs_2026-11-30.tgz .
+tar xzf t2s_outputs_2026-11-30.tgz
+```
+
+| Path in the archive | What it is |
+|---|---|
+| `runs/spider_1p5b_plain/`, `runs/spider_1p5b_sv/`, `runs/spider_1p5b_plan/` | Final LoRA adapter (`adapter/`), `run_config.json`, sample generations (intermediate checkpoints left out) |
+| `runs/*.log`, `runs/*.sh` | Training logs and the exact commands that were run |
+| `preds/<model>_<set>.jsonl` | Predictions in the shared PredictionRow format, ready for Track B's harness |
+| `preds/<model>_<set>.score.txt`, `.rows.jsonl` | Quick-scorer results, overall and per question |
+
+Model names: `base_fp16` (zero-shot), `spider_1p5b_plain`, `spider_1p5b_sv` (use the `_sv` eval files), `spider_1p5b_plan`. To predict with an adapter:
+
+```
+python scripts/predict.py --adapter runs/spider_1p5b_plain/adapter \
+  --examples data/examples/spider_dev.jsonl --out preds/x.jsonl --model-name spider_1p5b_plain
+```
+
+The training VM (`t2s-trackc-t4`, us-central1-a) is stopped with its disk kept. Start it with `gcloud compute instances start t2s-trackc-t4 --zone us-central1-a --project adsp-capstone-dhawal` and connect with `gcloud compute ssh ... --tunnel-through-iap`.
+
 ## Results so far
 
 Execution accuracy from `scripts/score.py` (Track A's quick scorer: results compared as multisets, in order only when the gold query has a top-level `ORDER BY`, no column reordering, so it can only be at or below the official test-suite metric). Track B's harness gives the reported numbers.
