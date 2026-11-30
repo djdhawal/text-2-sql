@@ -1,4 +1,6 @@
-# Library code in t2s/ and scripts/ is stdlib-only (Python 3.10+).
+# Library code in t2s/ and scripts/ is stdlib-only (Python 3.10+), except sqlglot
+# (pure Python), used by t2s/plan.py and t2s/exec_eval.py.
+sqlglot==30.35.0
 # These are only for development and the Colab notebook.
 pytest      # running tests/
 gdown       # notebook: downloading the Spider release from Google Drive
