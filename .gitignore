@@ -18,11 +18,19 @@ data/*
 !data/preds/
 data/preds/*
 !data/preds/gold_as_pred.jsonl
+# Generated example files (+ .meta.jsonl sidecars) are committed; anything else there is not.
+# Files over ~50 MB go on the shared Drive folder instead (see docs/formats.md).
+!data/examples/
+data/examples/*
+!data/examples/*.jsonl
 
 # Raw dataset folders / archives (wherever they land)
 spider/
 spider_data/
 bird/
+spider_syn/
+spider_realistic/
+spider_dk/
 *.zip
 
 # Local reference copy of the plan (README.md holds the current version)
