@@ -50,6 +50,7 @@ All runs: Qwen2.5-Coder-1.5B, QLoRA (4-bit base), 1 epoch, effective batch 16 (m
 | `spider_1p5b_plain` | `spider_train` (8,550) | SQL | done: 535 steps, 127 min, final loss ~0.10 |
 | `spider_1p5b_sv` | `spider_train_sv` (8,386 kept: 164 rows over 3,072 tokens dropped) | SQL | done: 525 steps, 216 min, train loss 0.177 |
 | `spider_1p5b_plan` | `spider_train` (8,550) + sqlglot plans | plan, then SQL (exploratory) | done: 535 steps, 140 min, train loss 0.089 |
+| `spider_bird_1p5b_plain` | `spider_train` + `bird_train` (17,054 kept: 464 BIRD rows over 3,072 tokens dropped) | SQL | done: 1,066 steps, 301 min, train loss 0.182 |
 
 ## Where the outputs are
 
@@ -57,12 +58,13 @@ Everything from these runs is in the shared Drive folder, under `text2sql_shared
 
 | Path | What it is |
 |---|---|
-| `trained/runs/spider_1p5b_plain/`, `spider_1p5b_sv/`, `spider_1p5b_plan/` | Final LoRA adapter (`adapter/`), `run_config.json`, sample generations (intermediate checkpoints left out) |
+| `trained/runs/spider_1p5b_plain/`, `spider_1p5b_sv/`, `spider_1p5b_plan/`, `spider_bird_1p5b_plain/` | Final LoRA adapter (`adapter/`), `run_config.json`, sample generations (intermediate checkpoints left out) |
 | `trained/runs/*.log`, `*.sh` | Training logs and the exact commands that were run |
 | `trained/preds/<model>_<set>.jsonl` | Predictions in the shared PredictionRow format, ready for Track B's harness |
 | `trained/preds/<model>_<set>.score.txt`, `.rows.jsonl` | Quick-scorer results, overall and per question |
+| `trained/results_official/` | Track B's harness on every prediction file: `results.md`, `results.json`, `rows/` |
 
-Model names: `base_fp16` (zero-shot), `spider_1p5b_plain`, `spider_1p5b_sv` (use the `_sv` eval files), `spider_1p5b_plan` (needs `--target-format plan_sql`). To predict with an adapter on Colab (T4):
+Model names: `base_fp16` (zero-shot), `base_zeroshot` (the same base model loaded in 4-bit; superseded by `base_fp16`), `spider_1p5b_plain`, `spider_bird_1p5b_plain`, `spider_1p5b_sv` (use the `_sv` eval files), `spider_1p5b_plan` (needs `--target-format plan_sql`). To predict with an adapter on Colab (T4):
 
 ```
 SHARED=/content/drive/MyDrive/text2sql_shared
@@ -70,9 +72,39 @@ python scripts/predict.py --adapter $SHARED/trained/runs/spider_1p5b_plain/adapt
   --examples $SHARED/examples/spider_dev.jsonl --out preds/x.jsonl --model-name spider_1p5b_plain
 ```
 
-Track A keeps the master copy in a private GCS bucket (`gs://adsp-capstone-dhawal-t2s/trackc_runs/t2s_outputs_2026-11-30.tgz`) and publishes it to Drive with [notebooks/track_a_publish_models.ipynb](../notebooks/track_a_publish_models.ipynb). The training VM (`t2s-trackc-t4`) is stopped with its disk kept, in case more runs are needed.
+Track A keeps the master copy in a private GCS bucket (`gs://adsp-capstone-dhawal-t2s/trackc_runs/t2s_outputs_2026-12-02.tgz`, every run so far) and publishes it to Drive with [notebooks/track_a_publish_models.ipynb](../notebooks/track_a_publish_models.ipynb). The training VM (`t2s-trackc-t4`) is stopped with its disk kept, in case more runs are needed.
 
-## Results so far
+## Official results (Track B's harness)
+
+`scripts/evaluate.py` on every prediction file, Dec 2. Execution accuracy (%), Spider execution-match rule (any column order). Greedy decoding in fp16 from prompt v1; `spider_1p5b_sv` uses the sample-values prompt.
+
+| Model | Spider dev | Spider-Syn | Spider-Realistic | Spider-DK | BIRD dev |
+|---|---|---|---|---|---|
+| Base, zero-shot (`base_fp16`) | 60.4 | 46.8 | 49.0 | 48.5 | 18.4 |
+| Fine-tuned on Spider (`spider_1p5b_plain`) | 71.5 | 56.2 | 61.4 | 56.9 | 23.1 |
+| Fine-tuned on Spider + BIRD (`spider_bird_1p5b_plain`) | 71.0 | 57.5 | 61.6 | 58.1 | **35.8** |
+| Ablation: Spider with sample values (`spider_1p5b_sv`) | 71.7 | **60.3** | **64.8** | **62.2** | not run |
+| Exploratory: plan, then SQL (`spider_1p5b_plan`) | 71.5 | 56.6 | 61.6 | 55.8 | not run |
+
+On BIRD's own leaderboard rule (result sets equal, column order matters), BIRD dev is 20.7 (base), 25.4 (Spider only) and 40.1 (Spider + BIRD).
+
+Paired tests (exact McNemar on the harness's per-question rows, `scripts/compare_models.py --rows-dir`), net questions gained:
+
+| Comparison | Spider dev | Syn | Realistic | DK | BIRD dev |
+|---|---|---|---|---|---|
+| Fine-tuned on Spider vs base | +114, p < 0.0001 | +97, p < 0.0001 | +63, p < 0.0001 | +45, p = 0.0001 | +72, p < 0.0001 |
+| Spider + BIRD vs Spider only | -5, p = 0.71 | +14, p = 0.29 | +1, p = 1.00 | +6, p = 0.53 | **+195, p < 0.0001** |
+| Sample values vs plain | +2, p = 0.93 | +42, p = 0.003 | +17, p = 0.09 | +28, p = 0.003 | |
+
+**What the table says:**
+
+- **Fine-tuning helps everywhere:** +11 points on Spider dev and +7 to +12 on the robustness sets.
+- **Spider-only training transfers to BIRD, but only a little:** +4.7 points on BIRD dev.
+- **Adding BIRD to training is the big BIRD gain:** 23.1 to 35.8 (+12.7, 195 more questions right). It costs nothing on the Spider sets (all differences within noise).
+- **Sample values help on the robustness sets:** where questions don't name the column (Syn, DK significant; Realistic borderline), and not on Spider dev.
+- **The robustness gap stays:** every model is 10–15 points lower on Syn, Realistic and DK than on Spider dev.
+
+## Quick-scorer results (Nov 30)
 
 Execution accuracy from `scripts/score.py` (Track A's quick scorer: results compared as multisets, in order only when the gold query has a top-level `ORDER BY`, no column reordering, so it can only be at or below the official test-suite metric). Track B's harness gives the reported numbers.
 
