@@ -115,6 +115,8 @@ Newest first.
 
 | Date | Track | What happened |
 | --- | --- | --- |
+| Dec 2 | A (for C) | Spider + BIRD fine-tune done (1,066 steps, 5 h on a T4). Official harness, BIRD dev: base 18.4, Spider-only 23.1, Spider + BIRD 35.8 (+12.7, p < 0.0001), with no loss on the Spider sets. Full table in [docs/training_notes.md](docs/training_notes.md#official-results-track-bs-harness). |
+| Dec 1 | A | Colab eval notebook (`notebooks/eval_results.ipynb`): checks the harness with gold-as-prediction (100% on all five eval sets), scores every model, runs the paired tests, saves the table to Drive. |
 | Dec 1 | B | Official evaluation harness: `scripts/evaluate.py` turns a folder of prediction files into the results table (Spider execution-match rule with column permutations, BIRD's own rule for BIRD dev, breakdowns by Spider hardness / BIRD difficulty / Spider-DK type, outcome shares, retry effect). Gold-as-prediction scores 100% on Spider dev; hardness matches the official labels on all 1,034 dev questions. See [docs/evaluation.md](docs/evaluation.md). |
 | Nov 30 | A (for C) | Exploratory plan-then-SQL run (the model writes a sqlglot query plan before the SQL): no gain over plain on any set. DAG/IR stays out of scope. |
 | Nov 30 | A (for C) | Sample-values ablation on Spider: same on Spider dev (69.5%), +4 to +5.4 points on Syn, Realistic and DK (significant on Syn and DK). |
