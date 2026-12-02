@@ -103,7 +103,7 @@ A milestone counts as done only when the person in the sign-off column has run i
 | Dec 3, 2026 | Retry loop working on zero-shot outputs | D | B | Not started |
 | Dec 3, 2026 | Stretch data ready, or dropped | A | C | Not started (A proposes dropping it) |
 | Dec 4, 2026 | Ablation checkpoint | C | D | Not started |
-| Dec 4, 2026 | Full results table frozen | B | All | In progress: harness ready; Colab notebook that builds the table from the shared folder in review ([PR #7](https://github.com/djdhawal/text-2-sql/pull/7)). Waiting on BIRD dev predictions and the Spider + BIRD checkpoint |
+| Dec 4, 2026 | Full results table frozen | B | All | In progress: harness ready; Colab notebook that builds the table from the shared folder merged (`notebooks/eval_results.ipynb`, [PR #7](https://github.com/djdhawal/text-2-sql/pull/7)). Waiting on BIRD dev predictions and the Spider + BIRD checkpoint |
 | Dec 5, 2026 | Error analysis: 100 failures, 25 per person | A leads | D | Not started |
 | Dec 6, 2026 | Report done, each person writes their track's section | D leads | All | Not started |
 
