@@ -77,7 +77,8 @@ def find_pred_files(paths: List[str]) -> List[Path]:
     out: List[Path] = []
     for p in map(Path, paths):
         if p.is_dir():
-            out += sorted(q for q in p.glob("*.jsonl") if not q.name.endswith(".rows.jsonl"))
+            out += sorted(q for q in p.glob("*.jsonl")
+                        if not q.name.endswith((".rows.jsonl", ".raw.jsonl", ".meta.jsonl")))
         elif p.is_file():
             out.append(p)
         else:
@@ -154,7 +155,7 @@ def outcome(row: Dict[str, Any]) -> str:
 # --------------------------------------------------------------------------- report
 
 def pct(c: int, n: int) -> str:
-    return f"{100.0 * c / n:.1f}" if n else "–"
+    return f"{100.0 * c / n:.1f}" if n else "-"
 
 
 def md_table(header: List[str], rows: List[List[str]], right_from: int = 1) -> List[str]:
@@ -190,7 +191,7 @@ def build_report(results: Dict[str, Dict[str, SystemResult]], cfg: EvalConfig,
         cells = [name]
         for s in sets:
             r = results[s].get(name)
-            cells.append(pct(r.correct, r.n_scored) if r else "–")
+            cells.append(pct(r.correct, r.n_scored) if r else "-")
         rows.append(cells)
     n_row = ["*n scored*"] + [str(next(iter(results[s].values())).n_scored) for s in sets]
     md += ["## Main table", ""] + md_table(["System"] + [label(s) for s in sets], rows + [n_row]) + [""]
@@ -255,7 +256,7 @@ def build_report(results: Dict[str, Dict[str, SystemResult]], cfg: EvalConfig,
             counts = Counter(str(x.get("dk_type")) for x in any_r.scored)
             rows = [[n] + [pct(*r.by("dk_type").get(t, (0, 0))) for t in types]
                     for n, r in results["spider_dk_dev"].items()]
-            md += ["**Spider-DK by domain-knowledge type** (0 = none needed, 1–5 = T1–T5)", ""]
+            md += ["**Spider-DK by domain-knowledge type** (0 = none needed, 1-5 = T1-T5)", ""]
             md += md_table(["System"] + [f"{t} (n={counts[t]})" for t in types], rows) + [""]
 
     # outcomes
