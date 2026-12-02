@@ -94,7 +94,7 @@ A milestone counts as done only when the person in the sign-off column has run i
 | --- | --- | --- | --- | --- |
 | Nov 29, 2026 | Agree on the two file formats | All | All | Done Nov 29 ([docs/formats.md](docs/formats.md)) |
 | Nov 30, 2026 | 100 Spider dev rows in real format | A | B, D | Delivered Nov 29; awaiting sign-off (B, D) |
-| Dec 1, 2026 | Eval scores gold-as-prediction at ~100% | B | All | Not started |
+| Dec 1, 2026 | Eval scores gold-as-prediction at ~100% | B | All | Delivered Dec 1: 100% on `spider_dev_100` and on all 1,034 Spider dev rows ([docs/evaluation.md](docs/evaluation.md)); awaiting sign-off (All) |
 | Dec 1, 2026 | Training runs end to end on hand-made samples | C | D | Not started |
 | Dec 1, 2026 | Inference writes predictions for 100 rows | D | B | Not started |
 | Dec 2, 2026 | All datasets + sample-values variant | A | C | Delivered Nov 29 to the shared Drive folder; `world` leakage fix merged ([PR #3](https://github.com/djdhawal/text-2-sql/pull/3)), `bird_train` 8,968 rows after re-clean; awaiting sign-off (C) |
@@ -107,7 +107,7 @@ A milestone counts as done only when the person in the sign-off column has run i
 | Dec 5, 2026 | Error analysis: 100 failures, 25 per person | A leads | D | Not started |
 | Dec 6, 2026 | Report done, each person writes their track's section | D leads | All | Not started |
 
-Each owner updates the status of their own rows. Last updated Nov 30, 2026 (Track A rows). Track A has also trained Spider-only checkpoints and run the sample-values ablation to help Track C (see the progress log); C and D own those rows and their sign-off.
+Each owner updates the status of their own rows. Last updated Dec 1, 2026 (Track B row). Track A has also trained Spider-only checkpoints and run the sample-values ablation to help Track C (see the progress log); C and D own those rows and their sign-off.
 
 ## Progress log
 
@@ -115,6 +115,7 @@ Newest first.
 
 | Date | Track | What happened |
 | --- | --- | --- |
+| Dec 1 | B | Official evaluation harness: `scripts/evaluate.py` turns a folder of prediction files into the results table (Spider execution-match rule with column permutations, BIRD's own rule for BIRD dev, breakdowns by Spider hardness / BIRD difficulty / Spider-DK type, outcome shares, retry effect). Gold-as-prediction scores 100% on Spider dev; hardness matches the official labels on all 1,034 dev questions. See [docs/evaluation.md](docs/evaluation.md). |
 | Nov 30 | A (for C) | Exploratory plan-then-SQL run (the model writes a sqlglot query plan before the SQL): no gain over plain on any set. DAG/IR stays out of scope. |
 | Nov 30 | A (for C) | Sample-values ablation on Spider: same on Spider dev (69.5%), +4 to +5.4 points on Syn, Realistic and DK (significant on Syn and DK). |
 | Nov 30 | A (for C) | QLoRA fine-tune of Qwen2.5-Coder-1.5B on Spider train, one T4: Spider dev 57.8% zero-shot to 69.3% fine-tuned, +10 to +11.5 points on every robustness set. Details in [docs/training_notes.md](docs/training_notes.md). Adapters and predictions are in the shared Drive folder under `trained/`. |
@@ -153,8 +154,9 @@ Rows 1–3 of the results table plus error analysis are a complete project on th
 - [docs/formats.md](docs/formats.md): the two JSONL formats, the `db_path` convention, the shared prompt template, the example files and the shared Drive folder
 - **Data:** the example files and eval databases are in the shared Google Drive folder `text2sql_shared` (ask Track A for access); set `T2S_DATA_ROOT` to it
 - **Trained models and predictions:** in the shared Drive folder under `text2sql_shared/trained/` (LoRA adapters and every prediction file; see [docs/training_notes.md](docs/training_notes.md#where-the-outputs-are)). Track A keeps the master copy in a private GCS bucket and publishes it with [notebooks/track_a_publish_models.ipynb](notebooks/track_a_publish_models.ipynb)
+- [docs/evaluation.md](docs/evaluation.md): how predictions are scored, how to build the results table, the eval quirks and how the harness was validated
 - [docs/training_notes.md](docs/training_notes.md): prompt lengths, the QLoRA setup that fits a T4, every run and its results
 - [notebooks/track_a_step1.ipynb](notebooks/track_a_step1.ipynb): builds `data/spider_dev_100.jsonl` and `data/preds/gold_as_pred.jsonl`
 - [notebooks/track_a_datasets.ipynb](notebooks/track_a_datasets.ipynb): downloads every dataset, builds every example file, runs the leakage check and publishes to Drive
 - [notebooks/track_a_reclean.ipynb](notebooks/track_a_reclean.ipynb): re-runs the leakage cleaning on the Drive files without a rebuild
-- `t2s/`: shared library (formats, schema serializer, dataset loaders, leakage check); `scripts/`: command-line entry points: data (`build_all.py`, `build_examples.py`, `check_leakage.py`, `make_gold_as_pred.py`, `token_lengths.py`, `build_plans.py`), training (`train_qlora.py`), inference (`predict.py`) and quick scoring (`score.py`, `compare_models.py`)
+- `t2s/`: shared library (formats, schema serializer, dataset loaders, leakage check); `scripts/`: command-line entry points: data (`build_all.py`, `build_examples.py`, `check_leakage.py`, `make_gold_as_pred.py`, `token_lengths.py`, `build_plans.py`), training (`train_qlora.py`), inference (`predict.py`) quick scoring (`score.py`, `compare_models.py`) and the official evaluation (`evaluate.py`)

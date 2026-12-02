@@ -35,3 +35,6 @@ spider_dk/
 
 # Local reference copy of the plan (README.md holds the current version)
 Text-to-SQL Final Project Scope.pdf
+
+# Evaluation output: results.md / results.json may be committed, per-question rows not
+results/**/rows/
