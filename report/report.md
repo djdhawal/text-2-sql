@@ -211,6 +211,6 @@ TODO. Points to cover:
 - **Data:** `notebooks/track_a_datasets.ipynb` builds every example file; the shared Drive folder `text2sql_shared` holds the outputs.
 - **Training:** `scripts/train_qlora.py`. The exact commands are in `text2sql_shared/trained/runs/*.sh`.
 - **Inference:** `scripts/predict.py`.
-- **Retry:** `notebooks/track_d_retry.ipynb`.
+- **Retry:** `notebooks/track_d_retry.ipynb`; the executed zero-shot run is in `notebooks/runs/track_d_retry_base_fp16_2026-12-03.ipynb`.
 - **Evaluation:** `notebooks/eval_results.ipynb`, which runs `scripts/evaluate.py` and `scripts/compare_models.py`.
 - **Tests:** `python -m pytest`.
