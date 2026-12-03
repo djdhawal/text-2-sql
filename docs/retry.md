@@ -72,6 +72,28 @@ Outputs:
 
 Name the output `<model>_<set>.jsonl` and keep it in its own folder (the notebook uses `text2sql_shared/trained/preds_retry/`). Score it **instead of** the original file: `scripts/evaluate.py` refuses two files for the same model and set. It then reports two systems, `<model>` (attempt 0, the same numbers as the official table) and `<model> +retry` (attempt 1 where there is one), and a retry-effect table.
 
+## Results
+
+### Zero-shot base model (`base_fp16`), Dec 3
+
+`notebooks/track_d_retry.ipynb` on a Colab T4. Results are in `text2sql_shared/results/retry_2026-12-03_0438/`, and the retry files in `text2sql_shared/trained/preds_retry/`. The attempt-0 numbers match the official table exactly, which checks that the retry files are read as intended.
+
+| Set | No retry | With retry | Gain | Retried (failed on execution) | Retry runs | Retry = same SQL | Fixed | Broken |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Spider dev | 60.4 | 61.3 | +0.9 | 97 | 15 | 65 (67%) | 9 | 0 |
+| Spider-Syn | 46.8 | 47.4 | +0.6 | 146 | 19 | 104 (71%) | 6 | 0 |
+| Spider-Realistic | 49.0 | 49.6 | +0.6 | 66 | 6 | 47 (71%) | 3 | 0 |
+| Spider-DK | 48.5 | 50.0 | +1.5 | 74 | 13 | 51 (69%) | 8 | 0 |
+
+"Retry runs" = the new SQL executes without an error; "Fixed" = the new SQL is also correct. Generation took under 2 minutes per set (about 2 examples/s at batch 16).
+
+**What it shows:**
+
+- **Retry works but gains little:** +0.6 to +1.5 points, and it never breaks a correct answer, since only failing queries are retried.
+- **The model mostly ignores the feedback.** About 70% of retries are the exact same SQL that just failed. The base model was never trained on a prompt with `### Previous SQL` and `### Error`, and greedy decoding has no reason to pick a different query.
+- **Most failures are invented columns** (`no such column`: 77 of 97 on Spider dev). The error names the bad column, but the model keeps using it.
+- **The gains are concentrated in the hardest questions:** the "extra" tier rises 2–3 points on Spider dev, Realistic and DK.
+
 ## Tests
 
 `tests/test_retry.py`, with a small SQLite database and a fake model in place of the real one: failure detection (errors, timeouts, empty, read-only), the prompt layout, the output rows, `--dry-run`, `--resume`, and an end-to-end check that the harness scores `+retry` (25% to 75% on the toy set).

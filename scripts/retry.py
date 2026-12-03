@@ -157,7 +157,10 @@ def main(argv: Optional[Sequence[str]] = None, generator: Optional[Generator] = 
                 f = failures[ex.id]
                 fh.write(json.dumps({"id": ex.id, "failure": f.kind, "error": f.raw, "prompt": prompts[ex.id]},
                                     ensure_ascii=False) + "\n")
-        print(json.dumps(summarize(failures, first, {}, {}), indent=2))
+        summary = summarize(failures, first, {}, {})
+        for key in ("retry_same_sql", "retry_runs", "retry_still_fails_by_kind"):  # nothing regenerated yet
+            summary.pop(key)
+        print(json.dumps(summary, indent=2))
         print(f"dry run: wrote {len(todo)} retry prompts to {pf}")
         return 0
 

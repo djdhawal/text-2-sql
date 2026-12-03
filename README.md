@@ -100,7 +100,7 @@ A milestone counts as done only when the person in the sign-off column has run i
 | Dec 2, 2026 | All datasets + sample-values variant | A | C | Delivered Nov 29 to the shared Drive folder; `world` leakage fix merged ([PR #3](https://github.com/djdhawal/text-2-sql/pull/3)), `bird_train` 8,968 rows after re-clean; awaiting sign-off (C) |
 | Dec 2, 2026 | Zero-shot numbers on Spider and BIRD dev | D, B | All | Delivered: `base_fp16` scored by B's harness on all five sets ([PR #9](https://github.com/djdhawal/text-2-sql/pull/9)); awaiting sign-off (All) |
 | Dec 3, 2026 | Spider-only and Spider + BIRD checkpoints | C | D | Not started |
-| Dec 3, 2026 | Retry loop working on zero-shot outputs | D | B | Code delivered Dec 2 (`scripts/retry.py`, [docs/retry.md](docs/retry.md), tested with a fake model); GPU run on Colab with `notebooks/track_d_retry.ipynb` pending |
+| Dec 3, 2026 | Retry loop working on zero-shot outputs | D | B | Delivered Dec 3: `base_fp16` + retry on the four Spider sets, +0.6 to +1.5 points, nothing broken ([docs/retry.md](docs/retry.md#results)); awaiting sign-off (B) |
 | Dec 3, 2026 | Stretch data ready, or dropped | A | C | Not started (A proposes dropping it) |
 | Dec 4, 2026 | Ablation checkpoint | C | D | Not started |
 | Dec 4, 2026 | Full results table frozen | B | All | In progress: harness ready; Colab notebook that builds the table from the shared folder merged (`notebooks/eval_results.ipynb`, [PR #7](https://github.com/djdhawal/text-2-sql/pull/7)). Waiting on BIRD dev predictions and the Spider + BIRD checkpoint |
@@ -115,6 +115,7 @@ Newest first.
 
 | Date | Track | What happened |
 | --- | --- | --- |
+| Dec 3 | D | Retry on the zero-shot model (`base_fp16`, Colab T4): Spider dev 60.4 to 61.3, Syn 46.8 to 47.4, Realistic 49.0 to 49.6, DK 48.5 to 50.0, no correct answer broken. About 70% of retries repeat the SQL that just failed, so the model mostly ignores the error message; most failures are invented columns. Details in [docs/retry.md](docs/retry.md#results). |
 | Dec 2 | D | Execute-and-retry loop: `scripts/retry.py` runs each first-attempt prediction on its database (gold is never run), and for each SQL error, timeout or empty prediction regenerates once from a retry prompt with the failed SQL and the SQLite error (`retry-v1`). Writes `attempt: 1` rows that B's harness scores as `+retry`. `notebooks/track_d_retry.ipynb` runs it on every eval set. See [docs/retry.md](docs/retry.md). |
 | Dec 2 | A (for C) | Spider + BIRD fine-tune done (1,066 steps, 5 h on a T4). Official harness, BIRD dev: base 18.4, Spider-only 23.1, Spider + BIRD 35.8 (+12.7, p < 0.0001), with no loss on the Spider sets. Full table in [docs/training_notes.md](docs/training_notes.md#official-results-track-bs-harness). |
 | Dec 1 | A | Colab eval notebook (`notebooks/eval_results.ipynb`): checks the harness with gold-as-prediction (100% on all five eval sets), scores every model, runs the paired tests, saves the table to Drive. |
