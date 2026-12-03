@@ -93,21 +93,21 @@ A milestone counts as done only when the person in the sign-off column has run i
 | Due | Deliverable | Owner | Signed off by | Status |
 | --- | --- | --- | --- | --- |
 | Nov 29, 2026 | Agree on the two file formats | All | All | Done Nov 29 ([docs/formats.md](docs/formats.md)) |
-| Nov 30, 2026 | 100 Spider dev rows in real format | A | B, D | Delivered Nov 29; awaiting sign-off (B, D) |
-| Dec 1, 2026 | Eval scores gold-as-prediction at ~100% | B | All | Delivered Dec 1: 100% on `spider_dev_100` and on all 1,034 Spider dev rows ([docs/evaluation.md](docs/evaluation.md)); awaiting sign-off (All) |
+| Nov 30, 2026 | 100 Spider dev rows in real format | A | B, D | Delivered Nov 29; signed off by B Dec 1 (every row validates and scores through the harness); awaiting sign-off (D) |
+| Dec 1, 2026 | Eval scores gold-as-prediction at ~100% | B | All | Delivered Dec 1: 100% on `spider_dev_100` and on all 1,034 Spider dev rows ([docs/evaluation.md](docs/evaluation.md), PRs [#5](https://github.com/djdhawal/text-2-sql/pull/5), [#6](https://github.com/djdhawal/text-2-sql/pull/6)). A reports 100% on all five eval sets on the training VM ([PR #7](https://github.com/djdhawal/text-2-sql/pull/7)); awaiting sign-off (C, D) |
 | Dec 1, 2026 | Training runs end to end on hand-made samples | C | D | Not started |
 | Dec 1, 2026 | Inference writes predictions for 100 rows | D | B | Not started |
 | Dec 2, 2026 | All datasets + sample-values variant | A | C | Delivered Nov 29 to the shared Drive folder; `world` leakage fix merged ([PR #3](https://github.com/djdhawal/text-2-sql/pull/3)), `bird_train` 8,968 rows after re-clean; awaiting sign-off (C) |
-| Dec 2, 2026 | Zero-shot numbers on Spider and BIRD dev | D, B | All | Not started |
+| Dec 2, 2026 | Zero-shot numbers on Spider and BIRD dev | D, B | All | In progress: Spider zero-shot predictions exist (from A) and score through the harness. BIRD dev: no predictions yet (D) |
 | Dec 3, 2026 | Spider-only and Spider + BIRD checkpoints | C | D | Not started |
 | Dec 3, 2026 | Retry loop working on zero-shot outputs | D | B | Not started |
 | Dec 3, 2026 | Stretch data ready, or dropped | A | C | Not started (A proposes dropping it) |
 | Dec 4, 2026 | Ablation checkpoint | C | D | Not started |
-| Dec 4, 2026 | Full results table frozen | B | All | Not started |
+| Dec 4, 2026 | Full results table frozen | B | All | In progress: harness ready; Colab notebook that builds the table from the shared folder merged (`notebooks/eval_results.ipynb`, [PR #7](https://github.com/djdhawal/text-2-sql/pull/7)). Waiting on BIRD dev predictions and the Spider + BIRD checkpoint |
 | Dec 5, 2026 | Error analysis: 100 failures, 25 per person | A leads | D | Not started |
 | Dec 6, 2026 | Report done, each person writes their track's section | D leads | All | Not started |
 
-Each owner updates the status of their own rows. Last updated Dec 1, 2026 (Track B row). Track A has also trained Spider-only checkpoints and run the sample-values ablation to help Track C (see the progress log); C and D own those rows and their sign-off.
+Each owner updates the status of their own rows. Last updated Dec 1, 2026 (Track B rows). Track A has also trained Spider-only checkpoints and run the sample-values ablation to help Track C (see the progress log); C and D own those rows and their sign-off.
 
 ## Progress log
 
@@ -117,7 +117,9 @@ Newest first.
 | --- | --- | --- |
 | Dec 2 | A (for C) | Spider + BIRD fine-tune done (1,066 steps, 5 h on a T4). Official harness, BIRD dev: base 18.4, Spider-only 23.1, Spider + BIRD 35.8 (+12.7, p < 0.0001), with no loss on the Spider sets. Full table in [docs/training_notes.md](docs/training_notes.md#official-results-track-bs-harness). |
 | Dec 1 | A | Colab eval notebook (`notebooks/eval_results.ipynb`): checks the harness with gold-as-prediction (100% on all five eval sets), scores every model, runs the paired tests, saves the table to Drive. |
-| Dec 1 | B | Official evaluation harness: `scripts/evaluate.py` turns a folder of prediction files into the results table (Spider execution-match rule with column permutations, BIRD's own rule for BIRD dev, breakdowns by Spider hardness / BIRD difficulty / Spider-DK type, outcome shares, retry effect). Gold-as-prediction scores 100% on Spider dev; hardness matches the official labels on all 1,034 dev questions. See [docs/evaluation.md](docs/evaluation.md). |
+| Dec 1 | B | Reviewed A's Colab eval notebook ([PR #7](https://github.com/djdhawal/text-2-sql/pull/7)): its `compare_models.py` reads the harness's `rows/` output correctly; tests pass. |
+| Dec 1 | B | First harness run on A's Spider predictions (a partial local copy of the shared folder). Never below the quick scorer: 0 questions lost, and every gain checked (22 for `spider_1p5b_sv` on Spider dev) had the right columns in a different order, which the official Spider rule accepts. So the harness reads about 1–3 points above the numbers in `training_notes.md`. Small output fix merged ([PR #6](https://github.com/djdhawal/text-2-sql/pull/6)). |
+| Dec 1 | B | Official evaluation harness: `scripts/evaluate.py` turns a folder of prediction files into the results table (Spider execution-match rule with column permutations, BIRD's own rule for BIRD dev, breakdowns by Spider hardness / BIRD difficulty / Spider-DK type, outcome shares, retry effect). Gold-as-prediction scores 100% on Spider dev; hardness matches the official labels on all 1,034 dev questions; the match rule agrees with the official one on 2,642 test queries. See [docs/evaluation.md](docs/evaluation.md) ([PR #5](https://github.com/djdhawal/text-2-sql/pull/5)). |
 | Nov 30 | A (for C) | Exploratory plan-then-SQL run (the model writes a sqlglot query plan before the SQL): no gain over plain on any set. DAG/IR stays out of scope. |
 | Nov 30 | A (for C) | Sample-values ablation on Spider: same on Spider dev (69.5%), +4 to +5.4 points on Syn, Realistic and DK (significant on Syn and DK). |
 | Nov 30 | A (for C) | QLoRA fine-tune of Qwen2.5-Coder-1.5B on Spider train, one T4: Spider dev 57.8% zero-shot to 69.3% fine-tuned, +10 to +11.5 points on every robustness set. Details in [docs/training_notes.md](docs/training_notes.md). Adapters and predictions are in the shared Drive folder under `trained/`. |
