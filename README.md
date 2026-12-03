@@ -96,11 +96,11 @@ A milestone counts as done only when the person in the sign-off column has run i
 | Nov 30, 2026 | 100 Spider dev rows in real format | A | B, D | Delivered Nov 29; signed off by B Dec 1 (every row validates and scores through the harness); awaiting sign-off (D) |
 | Dec 1, 2026 | Eval scores gold-as-prediction at ~100% | B | All | Delivered Dec 1: 100% on `spider_dev_100` and on all 1,034 Spider dev rows ([docs/evaluation.md](docs/evaluation.md), PRs [#5](https://github.com/djdhawal/text-2-sql/pull/5), [#6](https://github.com/djdhawal/text-2-sql/pull/6)). A reports 100% on all five eval sets on the training VM ([PR #7](https://github.com/djdhawal/text-2-sql/pull/7)); awaiting sign-off (C, D) |
 | Dec 1, 2026 | Training runs end to end on hand-made samples | C | D | Not started |
-| Dec 1, 2026 | Inference writes predictions for 100 rows | D | B | Not started |
+| Dec 1, 2026 | Inference writes predictions for 100 rows | D | B | Delivered Nov 30: `scripts/predict.py` wrote predictions for every eval set (run by A, see the progress log); awaiting sign-off (B) |
 | Dec 2, 2026 | All datasets + sample-values variant | A | C | Delivered Nov 29 to the shared Drive folder; `world` leakage fix merged ([PR #3](https://github.com/djdhawal/text-2-sql/pull/3)), `bird_train` 8,968 rows after re-clean; awaiting sign-off (C) |
-| Dec 2, 2026 | Zero-shot numbers on Spider and BIRD dev | D, B | All | In progress: Spider zero-shot predictions exist (from A) and score through the harness. BIRD dev: no predictions yet (D) |
+| Dec 2, 2026 | Zero-shot numbers on Spider and BIRD dev | D, B | All | Delivered: `base_fp16` scored by B's harness on all five sets ([PR #9](https://github.com/djdhawal/text-2-sql/pull/9)); awaiting sign-off (All) |
 | Dec 3, 2026 | Spider-only and Spider + BIRD checkpoints | C | D | Not started |
-| Dec 3, 2026 | Retry loop working on zero-shot outputs | D | B | Not started |
+| Dec 3, 2026 | Retry loop working on zero-shot outputs | D | B | Delivered Dec 3: `base_fp16` + retry on the four Spider sets, +0.6 to +1.5 points, nothing broken ([docs/retry.md](docs/retry.md#results)); awaiting sign-off (B) |
 | Dec 3, 2026 | Stretch data ready, or dropped | A | C | Not started (A proposes dropping it) |
 | Dec 4, 2026 | Ablation checkpoint | C | D | Not started |
 | Dec 4, 2026 | Full results table frozen | B | All | In progress: harness ready; Colab notebook that builds the table from the shared folder merged (`notebooks/eval_results.ipynb`, [PR #7](https://github.com/djdhawal/text-2-sql/pull/7)). Waiting on BIRD dev predictions and the Spider + BIRD checkpoint |
@@ -115,6 +115,8 @@ Newest first.
 
 | Date | Track | What happened |
 | --- | --- | --- |
+| Dec 3 | D | Retry on the zero-shot model (`base_fp16`, Colab T4): Spider dev 60.4 to 61.3, Syn 46.8 to 47.4, Realistic 49.0 to 49.6, DK 48.5 to 50.0, no correct answer broken. About 70% of retries repeat the SQL that just failed, so the model mostly ignores the error message; most failures are invented columns. Details in [docs/retry.md](docs/retry.md#results). |
+| Dec 2 | D | Execute-and-retry loop: `scripts/retry.py` runs each first-attempt prediction on its database (gold is never run), and for each SQL error, timeout or empty prediction regenerates once from a retry prompt with the failed SQL and the SQLite error (`retry-v1`). Writes `attempt: 1` rows that B's harness scores as `+retry`. `notebooks/track_d_retry.ipynb` runs it on every eval set. See [docs/retry.md](docs/retry.md). |
 | Dec 2 | A (for C) | Spider + BIRD fine-tune done (1,066 steps, 5 h on a T4). Official harness, BIRD dev: base 18.4, Spider-only 23.1, Spider + BIRD 35.8 (+12.7, p < 0.0001), with no loss on the Spider sets. Full table in [docs/training_notes.md](docs/training_notes.md#official-results-track-bs-harness). |
 | Dec 1 | A | Colab eval notebook (`notebooks/eval_results.ipynb`): checks the harness with gold-as-prediction (100% on all five eval sets), scores every model, runs the paired tests, saves the table to Drive. |
 | Dec 1 | B | Reviewed A's Colab eval notebook ([PR #7](https://github.com/djdhawal/text-2-sql/pull/7)): its `compare_models.py` reads the harness's `rows/` output correctly; tests pass. |
@@ -159,8 +161,9 @@ Rows 1–3 of the results table plus error analysis are a complete project on th
 - **Data:** the example files and eval databases are in the shared Google Drive folder `text2sql_shared` (ask Track A for access); set `T2S_DATA_ROOT` to it
 - **Trained models and predictions:** in the shared Drive folder under `text2sql_shared/trained/` (LoRA adapters and every prediction file; see [docs/training_notes.md](docs/training_notes.md#where-the-outputs-are)). Track A keeps the master copy in a private GCS bucket and publishes it with [notebooks/track_a_publish_models.ipynb](notebooks/track_a_publish_models.ipynb)
 - [docs/evaluation.md](docs/evaluation.md): how predictions are scored, how to build the results table, the eval quirks and how the harness was validated
+- [docs/retry.md](docs/retry.md): the execute-and-retry rule, the retry prompt, and how retry files are scored; [notebooks/track_d_retry.ipynb](notebooks/track_d_retry.ipynb) runs it on Colab
 - [docs/training_notes.md](docs/training_notes.md): prompt lengths, the QLoRA setup that fits a T4, every run and its results
 - [notebooks/track_a_step1.ipynb](notebooks/track_a_step1.ipynb): builds `data/spider_dev_100.jsonl` and `data/preds/gold_as_pred.jsonl`
 - [notebooks/track_a_datasets.ipynb](notebooks/track_a_datasets.ipynb): downloads every dataset, builds every example file, runs the leakage check and publishes to Drive
 - [notebooks/track_a_reclean.ipynb](notebooks/track_a_reclean.ipynb): re-runs the leakage cleaning on the Drive files without a rebuild
-- `t2s/`: shared library (formats, schema serializer, dataset loaders, leakage check); `scripts/`: command-line entry points: data (`build_all.py`, `build_examples.py`, `check_leakage.py`, `make_gold_as_pred.py`, `token_lengths.py`, `build_plans.py`), training (`train_qlora.py`), inference (`predict.py`) quick scoring (`score.py`, `compare_models.py`) and the official evaluation (`evaluate.py`)
+- `t2s/`: shared library (formats, schema serializer, dataset loaders, leakage check); `scripts/`: command-line entry points: data (`build_all.py`, `build_examples.py`, `check_leakage.py`, `make_gold_as_pred.py`, `token_lengths.py`, `build_plans.py`), training (`train_qlora.py`), inference (`predict.py`, `retry.py`) quick scoring (`score.py`, `compare_models.py`) and the official evaluation (`evaluate.py`)
