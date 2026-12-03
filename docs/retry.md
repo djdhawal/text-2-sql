@@ -76,7 +76,7 @@ Name the output `<model>_<set>.jsonl` and keep it in its own folder (the noteboo
 
 ### Zero-shot base model (`base_fp16`), Dec 3
 
-`notebooks/track_d_retry.ipynb` on a Colab T4. Results are in `text2sql_shared/results/retry_2026-12-03_0438/`, and the retry files in `text2sql_shared/trained/preds_retry/`. The attempt-0 numbers match the official table exactly, which checks that the retry files are read as intended.
+`notebooks/track_d_retry.ipynb` on a Colab T4. The executed notebook, with every output, is saved as [`notebooks/runs/track_d_retry_base_fp16_2026-12-03.ipynb`](../notebooks/runs/track_d_retry_base_fp16_2026-12-03.ipynb). Results are in `text2sql_shared/results/retry_2026-12-03_0438/`, and the retry files in `text2sql_shared/trained/preds_retry/`. The attempt-0 numbers match the official table exactly, which checks that the retry files are read as intended.
 
 | Set | No retry | With retry | Gain | Retried (failed on execution) | Retry runs | Retry = same SQL | Fixed | Broken |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
