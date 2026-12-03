@@ -93,21 +93,21 @@ A milestone counts as done only when the person in the sign-off column has run i
 | Due | Deliverable | Owner | Signed off by | Status |
 | --- | --- | --- | --- | --- |
 | Nov 29, 2026 | Agree on the two file formats | All | All | Done Nov 29 ([docs/formats.md](docs/formats.md)) |
-| Nov 30, 2026 | 100 Spider dev rows in real format | A | B, D | Delivered Nov 29; signed off by B Dec 1 (every row validates and scores through the harness); awaiting sign-off (D) |
+| Nov 30, 2026 | 100 Spider dev rows in real format | A | B, D | Done: delivered Nov 29; signed off by B Dec 1 (every row validates and scores through the harness) and by D Dec 3 (every row validates; ids `spider_dev_0000`–`0099` on `concert_singer`, `pets_1`, `car_1`; `gold_as_pred.jsonl` matches row for row; prompts and retry prompts build; D's Colab run executed the gold SQL of all 1,034 Spider dev questions, these included, with no gold errors) |
 | Dec 1, 2026 | Eval scores gold-as-prediction at ~100% | B | All | Delivered Dec 1: 100% on `spider_dev_100` and on all 1,034 Spider dev rows ([docs/evaluation.md](docs/evaluation.md), PRs [#5](https://github.com/djdhawal/text-2-sql/pull/5), [#6](https://github.com/djdhawal/text-2-sql/pull/6)). A reports 100% on all five eval sets on the training VM ([PR #7](https://github.com/djdhawal/text-2-sql/pull/7)); awaiting sign-off (C, D) |
-| Dec 1, 2026 | Training runs end to end on hand-made samples | C | D | Not started |
+| Dec 1, 2026 | Training runs end to end on hand-made samples | C | D | Done Nov 30 (run by A, on a 640-row Spider train sample instead of hand-made rows): `trained/runs/smoke_1p5b.log`, 20 steps, loss 0.51 to 0.38, the adapter writes correct SQL for the first sample questions; then superseded by the four full runs. Signed off by D Dec 3 |
 | Dec 1, 2026 | Inference writes predictions for 100 rows | D | B | Delivered Nov 30: `scripts/predict.py` wrote predictions for every eval set (run by A, see the progress log); awaiting sign-off (B) |
 | Dec 2, 2026 | All datasets + sample-values variant | A | C | Delivered Nov 29 to the shared Drive folder; `world` leakage fix merged ([PR #3](https://github.com/djdhawal/text-2-sql/pull/3)), `bird_train` 8,968 rows after re-clean; awaiting sign-off (C) |
 | Dec 2, 2026 | Zero-shot numbers on Spider and BIRD dev | D, B | All | Delivered: `base_fp16` scored by B's harness on all five sets ([PR #9](https://github.com/djdhawal/text-2-sql/pull/9)); awaiting sign-off (All) |
-| Dec 3, 2026 | Spider-only and Spider + BIRD checkpoints | C | D | Not started |
+| Dec 3, 2026 | Spider-only and Spider + BIRD checkpoints | C | D | Spider-only: done Nov 30 (run by A; `trained/runs/spider_1p5b_plain/`: adapter and `run_config.json`, 8,550 rows, 535 steps, prompt v1), predictions on the four Spider sets scored by B's harness; signed off by D Dec 3. Spider + BIRD: trained Dec 2 ([PR #9](https://github.com/djdhawal/text-2-sql/pull/9)) but not yet in the shared Drive folder; awaiting publish, then D's sign-off |
 | Dec 3, 2026 | Retry loop working on zero-shot outputs | D | B | Delivered Dec 3: `base_fp16` + retry on the four Spider sets, +0.6 to +1.5 points, nothing broken ([docs/retry.md](docs/retry.md#results)); awaiting sign-off (B) |
 | Dec 3, 2026 | Stretch data ready, or dropped | A | C | Not started (A proposes dropping it) |
-| Dec 4, 2026 | Ablation checkpoint | C | D | Not started |
+| Dec 4, 2026 | Ablation checkpoint | C | D | Done Nov 30 (run by A; `trained/runs/spider_1p5b_sv/`: adapter and `run_config.json`, 8,386 of 8,550 rows kept at 3,072 tokens, 525 steps), predictions on the four Spider sets scored by B's harness. Signed off by D Dec 3 |
 | Dec 4, 2026 | Full results table frozen | B | All | In progress: harness ready; Colab notebook that builds the table from the shared folder merged (`notebooks/eval_results.ipynb`, [PR #7](https://github.com/djdhawal/text-2-sql/pull/7)). Waiting on BIRD dev predictions and the Spider + BIRD checkpoint |
 | Dec 5, 2026 | Error analysis: 100 failures, 25 per person | A leads | D | Not started |
 | Dec 6, 2026 | Report done, each person writes their track's section | D leads | All | Not started |
 
-Each owner updates the status of their own rows. Last updated Dec 1, 2026 (Track B rows). Track A has also trained Spider-only checkpoints and run the sample-values ablation to help Track C (see the progress log); C and D own those rows and their sign-off.
+Each owner updates the status of their own rows. Last updated Dec 3, 2026 (Track D rows and sign-offs). Track A has also trained Spider-only checkpoints and run the sample-values ablation to help Track C (see the progress log); C and D own those rows and their sign-off.
 
 ## Progress log
 
@@ -115,6 +115,7 @@ Newest first.
 
 | Date | Track | What happened |
 | --- | --- | --- |
+| Dec 3 | D | Sign-offs: A's 100 Spider dev rows, the training smoke run, the Spider-only checkpoint and the sample-values ablation checkpoint (checked on the shared Drive folder). Spider + BIRD waits until it is published to Drive. Report skeleton started in [report/report.md](report/report.md), with each section's owner and the results filled in so far. |
 | Dec 3 | D | Retry on the zero-shot model (`base_fp16`, Colab T4): Spider dev 60.4 to 61.3, Syn 46.8 to 47.4, Realistic 49.0 to 49.6, DK 48.5 to 50.0, no correct answer broken. About 70% of retries repeat the SQL that just failed, so the model mostly ignores the error message; most failures are invented columns. Details in [docs/retry.md](docs/retry.md#results). |
 | Dec 2 | D | Execute-and-retry loop: `scripts/retry.py` runs each first-attempt prediction on its database (gold is never run), and for each SQL error, timeout or empty prediction regenerates once from a retry prompt with the failed SQL and the SQLite error (`retry-v1`). Writes `attempt: 1` rows that B's harness scores as `+retry`. `notebooks/track_d_retry.ipynb` runs it on every eval set. See [docs/retry.md](docs/retry.md). |
 | Dec 2 | A (for C) | Spider + BIRD fine-tune done (1,066 steps, 5 h on a T4). Official harness, BIRD dev: base 18.4, Spider-only 23.1, Spider + BIRD 35.8 (+12.7, p < 0.0001), with no loss on the Spider sets. Full table in [docs/training_notes.md](docs/training_notes.md#official-results-track-bs-harness). |
