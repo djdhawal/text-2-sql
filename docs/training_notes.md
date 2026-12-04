@@ -77,7 +77,7 @@ Track A keeps the master copy in a private GCS bucket (`gs://adsp-capstone-dhawa
 
 ## Official results (Track B's harness)
 
-`scripts/evaluate.py` on every prediction file, Dec 2. Execution accuracy (%), Spider execution-match rule (any column order). Greedy decoding in fp16 from prompt v1; `spider_1p5b_sv` uses the sample-values prompt.
+One frozen run of `scripts/evaluate.py` on every prediction file, Dec 3 (the files in `trained/preds_retry/` replace their originals), with the default 1,800 s gold timeout, so all 1,534 BIRD dev questions are scored for every system. Full output: [results/results.md](../results/results.md) (per-question rows are in the shared folder). Execution accuracy (%), Spider execution-match rule (any column order). Greedy decoding in fp16 from prompt v1; `spider_1p5b_sv` uses the sample-values prompt.
 
 | Model | Spider dev | Spider-Syn | Spider-Realistic | Spider-DK | BIRD dev |
 |---|---|---|---|---|---|
@@ -88,7 +88,7 @@ Track A keeps the master copy in a private GCS bucket (`gs://adsp-capstone-dhawa
 | Ablation: Spider with sample values (`spider_1p5b_sv`) | 71.7 | **60.3** | **64.8** | **62.2** | not run |
 | Exploratory: plan, then SQL (`spider_1p5b_plan`) | 71.5 | 56.6 | 61.6 | 55.8 | not run |
 
-On BIRD's own leaderboard rule (result sets equal, column order matters), BIRD dev is 20.7 (base), 25.4 (Spider only) and 40.1 (Spider + BIRD).
+On BIRD's own leaderboard rule (result sets equal, column order matters), BIRD dev is 20.8 (base), 25.4 (Spider only), 40.1 (Spider + BIRD) and 40.2 (Spider + BIRD + retry). Earlier copies said 20.7 for the base model: one question (`bird_dev_1473`) returns a float that matches gold exactly on one machine and differs in the last bits on another, and BIRD's rule does not round. The main table rounds to 6 decimals and is the same on both.
 
 Paired tests (exact McNemar on the harness's per-question rows, `scripts/compare_models.py --rows-dir`), net questions gained:
 

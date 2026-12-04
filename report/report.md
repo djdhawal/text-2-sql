@@ -133,9 +133,9 @@ Execution accuracy (%). All models are Qwen2.5-Coder-1.5B, greedy decoding, prom
 | 4 | Best fine-tuned model (Spider + BIRD) + execute-and-retry | 71.0 | 57.6 | 61.6 | 58.2 | 35.9 |
 | | *n scored* | 1,034 | 1,034 | 508 | 534 | 1,534 |
 
-Row 4 was run by A on Dec 3 (`scripts/retry.py` on a T4, scored with the harness at `--gold-timeout 600`, so all 1,534 BIRD dev questions are scored; at the default 300 s, `bird_dev_0701` can time out on a slow machine and is then excluded for every system). TODO (B): confirm the final table uses the same gold timeout everywhere.
+Row 4 was run by A on Dec 3 (`scripts/retry.py` on a T4). The table was frozen on Dec 3 by one harness run over every prediction file with the same settings for every row ([results/results.md](../results/results.md)). The gold timeout is 1,800 s, so all 1,534 BIRD dev questions are scored for every system: the slowest gold query, `bird_dev_0701`, takes 300 to 600 s on a Colab CPU and 795 s on a laptop, and would otherwise be excluded on a slow machine. The frozen run reproduces every number in the table.
 
-Under BIRD's own rule (result sets equal, column order matters), BIRD dev is 20.7 (base), 25.4 (Spider only) and 40.1 (Spider + BIRD).
+Under BIRD's own rule (result sets equal, column order matters), BIRD dev is 20.8 (base), 25.4 (Spider only), 40.1 (Spider + BIRD) and 40.2 (with retry).
 
 ### 7.2 What fine-tuning buys
 

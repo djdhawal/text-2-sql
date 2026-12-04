@@ -1,0 +1,591 @@
+{
+  "config": {
+    "pred_timeout_s": 30.0,
+    "pred_timeout_factor": 3.0,
+    "gold_timeout_s": 1800.0,
+    "max_rows": 100000,
+    "workers": 0
+  },
+  "sets": {
+    "spider_dev": {
+      "levels": {
+        "easy": 248,
+        "medium": 446,
+        "hard": 174,
+        "extra": 166
+      },
+      "outcomes": {
+        "base_fp16": {
+          "correct": 625,
+          "wrong result": 312,
+          "no such column": 77,
+          "ambiguous column": 6,
+          "syntax error": 7,
+          "aggregate misuse": 2,
+          "no such table": 1,
+          "other SQL error": 1,
+          "no such function": 3
+        },
+        "base_fp16 +retry": {
+          "correct": 634,
+          "wrong result": 318,
+          "no such column": 60,
+          "ambiguous column": 7,
+          "syntax error": 9,
+          "aggregate misuse": 1,
+          "no such table": 1,
+          "other SQL error": 1,
+          "no such function": 3
+        },
+        "base_zeroshot": {
+          "correct": 615,
+          "wrong result": 294,
+          "ambiguous column": 4,
+          "no such column": 108,
+          "syntax error": 8,
+          "other SQL error": 1,
+          "aggregate misuse": 4
+        },
+        "spider_1p5b_plain": {
+          "correct": 739,
+          "no such column": 85,
+          "wrong result": 194,
+          "syntax error": 3,
+          "ambiguous column": 2,
+          "aggregate misuse": 4,
+          "no such table": 7
+        },
+        "spider_1p5b_plan": {
+          "correct": 739,
+          "wrong result": 233,
+          "no such column": 53,
+          "syntax error": 1,
+          "other SQL error": 7,
+          "ambiguous column": 1
+        },
+        "spider_1p5b_sv": {
+          "correct": 741,
+          "no such column": 94,
+          "wrong result": 190,
+          "ambiguous column": 6,
+          "no such table": 2,
+          "aggregate misuse": 1
+        },
+        "spider_bird_1p5b_plain": {
+          "correct": 734,
+          "wrong result": 230,
+          "no such column": 60,
+          "aggregate misuse": 6,
+          "other SQL error": 1,
+          "ambiguous column": 3
+        },
+        "spider_bird_1p5b_plain +retry": {
+          "correct": 734,
+          "wrong result": 234,
+          "no such column": 58,
+          "aggregate misuse": 4,
+          "other SQL error": 1,
+          "ambiguous column": 3
+        }
+      },
+      "examples": "$SHARED/examples/spider_dev.jsonl",
+      "n": 1034,
+      "n_scored": 1034,
+      "gold_errors": {},
+      "accuracy": {
+        "base_fp16": 0.6044487427466151,
+        "base_fp16 +retry": 0.6131528046421664,
+        "base_zeroshot": 0.5947775628626693,
+        "spider_1p5b_plain": 0.7147001934235977,
+        "spider_1p5b_plan": 0.7147001934235977,
+        "spider_1p5b_sv": 0.7166344294003868,
+        "spider_bird_1p5b_plain": 0.7098646034816247,
+        "spider_bird_1p5b_plain +retry": 0.7098646034816247
+      },
+      "correct": {
+        "base_fp16": 625,
+        "base_fp16 +retry": 634,
+        "base_zeroshot": 615,
+        "spider_1p5b_plain": 739,
+        "spider_1p5b_plan": 739,
+        "spider_1p5b_sv": 741,
+        "spider_bird_1p5b_plain": 734,
+        "spider_bird_1p5b_plain +retry": 734
+      },
+      "accuracy_bird_rule": {
+        "base_fp16": 0.59284332688588,
+        "base_fp16 +retry": 0.6015473887814313,
+        "base_zeroshot": 0.5754352030947776,
+        "spider_1p5b_plain": 0.7098646034816247,
+        "spider_1p5b_plan": 0.7108317214700194,
+        "spider_1p5b_sv": 0.7108317214700194,
+        "spider_bird_1p5b_plain": 0.7040618955512572,
+        "spider_bird_1p5b_plain +retry": 0.7040618955512572
+      },
+      "pred_files": {
+        "base_fp16": "$SHARED/trained/preds_retry/base_fp16_spider_dev.jsonl",
+        "base_zeroshot": "$SHARED/trained/preds/base_zeroshot_spider_dev.jsonl",
+        "spider_1p5b_plain": "$SHARED/trained/preds/spider_1p5b_plain_spider_dev.jsonl",
+        "spider_1p5b_plan": "$SHARED/trained/preds/spider_1p5b_plan_spider_dev.jsonl",
+        "spider_1p5b_sv": "$SHARED/trained/preds/spider_1p5b_sv_spider_dev.jsonl",
+        "spider_bird_1p5b_plain": "$SHARED/trained/preds_retry/spider_bird_1p5b_plain_spider_dev.jsonl"
+      }
+    },
+    "spider_syn_dev": {
+      "levels": {
+        "easy": 248,
+        "medium": 440,
+        "hard": 177,
+        "extra": 169
+      },
+      "outcomes": {
+        "base_fp16": {
+          "wrong result": 404,
+          "correct": 484,
+          "no such column": 106,
+          "syntax error": 10,
+          "ambiguous column": 4,
+          "no such table": 20,
+          "other SQL error": 1,
+          "aggregate misuse": 2,
+          "no such function": 3
+        },
+        "base_fp16 +retry": {
+          "wrong result": 417,
+          "correct": 490,
+          "no such column": 91,
+          "syntax error": 9,
+          "ambiguous column": 4,
+          "no such table": 18,
+          "other SQL error": 1,
+          "no such function": 3,
+          "aggregate misuse": 1
+        },
+        "base_zeroshot": {
+          "wrong result": 401,
+          "correct": 463,
+          "no such column": 126,
+          "ambiguous column": 5,
+          "syntax error": 10,
+          "other SQL error": 3,
+          "no such table": 25,
+          "aggregate misuse": 1
+        },
+        "spider_1p5b_plain": {
+          "wrong result": 300,
+          "correct": 581,
+          "no such column": 125,
+          "syntax error": 2,
+          "aggregate misuse": 9,
+          "no such table": 13,
+          "ambiguous column": 3,
+          "other SQL error": 1
+        },
+        "spider_1p5b_plan": {
+          "wrong result": 351,
+          "correct": 585,
+          "syntax error": 3,
+          "no such column": 65,
+          "no such table": 24,
+          "ambiguous column": 2,
+          "other SQL error": 4
+        },
+        "spider_1p5b_sv": {
+          "wrong result": 269,
+          "correct": 623,
+          "no such column": 125,
+          "no such table": 12,
+          "ambiguous column": 4,
+          "syntax error": 1
+        },
+        "spider_bird_1p5b_plain": {
+          "wrong result": 333,
+          "correct": 595,
+          "no such column": 95,
+          "no such table": 4,
+          "aggregate misuse": 4,
+          "other SQL error": 1,
+          "syntax error": 1,
+          "ambiguous column": 1
+        },
+        "spider_bird_1p5b_plain +retry": {
+          "wrong result": 342,
+          "correct": 596,
+          "no such column": 86,
+          "no such table": 4,
+          "aggregate misuse": 3,
+          "other SQL error": 1,
+          "syntax error": 1,
+          "ambiguous column": 1
+        }
+      },
+      "examples": "$SHARED/examples/spider_syn_dev.jsonl",
+      "n": 1034,
+      "n_scored": 1034,
+      "gold_errors": {},
+      "accuracy": {
+        "base_fp16": 0.46808510638297873,
+        "base_fp16 +retry": 0.4738878143133462,
+        "base_zeroshot": 0.44777562862669246,
+        "spider_1p5b_plain": 0.5618955512572534,
+        "spider_1p5b_plan": 0.5657640232108317,
+        "spider_1p5b_sv": 0.6025145067698259,
+        "spider_bird_1p5b_plain": 0.5754352030947776,
+        "spider_bird_1p5b_plain +retry": 0.5764023210831721
+      },
+      "correct": {
+        "base_fp16": 484,
+        "base_fp16 +retry": 490,
+        "base_zeroshot": 463,
+        "spider_1p5b_plain": 581,
+        "spider_1p5b_plan": 585,
+        "spider_1p5b_sv": 623,
+        "spider_bird_1p5b_plain": 595,
+        "spider_bird_1p5b_plain +retry": 596
+      },
+      "accuracy_bird_rule": {
+        "base_fp16": 0.45454545454545453,
+        "base_fp16 +retry": 0.46034816247582205,
+        "base_zeroshot": 0.43133462282398455,
+        "spider_1p5b_plain": 0.5570599613152805,
+        "spider_1p5b_plan": 0.558027079303675,
+        "spider_1p5b_sv": 0.5938104448742747,
+        "spider_bird_1p5b_plain": 0.574468085106383,
+        "spider_bird_1p5b_plain +retry": 0.5754352030947776
+      },
+      "pred_files": {
+        "base_fp16": "$SHARED/trained/preds_retry/base_fp16_spider_syn_dev.jsonl",
+        "base_zeroshot": "$SHARED/trained/preds/base_zeroshot_spider_syn_dev.jsonl",
+        "spider_1p5b_plain": "$SHARED/trained/preds/spider_1p5b_plain_spider_syn_dev.jsonl",
+        "spider_1p5b_plan": "$SHARED/trained/preds/spider_1p5b_plan_spider_syn_dev.jsonl",
+        "spider_1p5b_sv": "$SHARED/trained/preds/spider_1p5b_sv_spider_syn_dev.jsonl",
+        "spider_bird_1p5b_plain": "$SHARED/trained/preds_retry/spider_bird_1p5b_plain_spider_syn_dev.jsonl"
+      }
+    },
+    "spider_realistic_dev": {
+      "levels": {
+        "easy": 109,
+        "medium": 203,
+        "hard": 99,
+        "extra": 97
+      },
+      "outcomes": {
+        "base_fp16": {
+          "wrong result": 193,
+          "correct": 249,
+          "no such column": 58,
+          "ambiguous column": 3,
+          "syntax error": 4,
+          "aggregate misuse": 1
+        },
+        "base_fp16 +retry": {
+          "wrong result": 196,
+          "correct": 252,
+          "no such column": 51,
+          "ambiguous column": 3,
+          "syntax error": 5,
+          "aggregate misuse": 1
+        },
+        "base_zeroshot": {
+          "wrong result": 182,
+          "correct": 252,
+          "no such column": 65,
+          "syntax error": 4,
+          "ambiguous column": 4,
+          "no such table": 1
+        },
+        "spider_1p5b_plain": {
+          "correct": 312,
+          "no such column": 62,
+          "wrong result": 130,
+          "no such table": 3,
+          "aggregate misuse": 1
+        },
+        "spider_1p5b_plan": {
+          "correct": 313,
+          "wrong result": 151,
+          "no such column": 42,
+          "syntax error": 1,
+          "other SQL error": 1
+        },
+        "spider_1p5b_sv": {
+          "correct": 329,
+          "wrong result": 118,
+          "no such column": 58,
+          "aggregate misuse": 1,
+          "no such table": 2
+        },
+        "spider_bird_1p5b_plain": {
+          "correct": 313,
+          "wrong result": 150,
+          "no such column": 40,
+          "aggregate misuse": 4,
+          "other SQL error": 1
+        },
+        "spider_bird_1p5b_plain +retry": {
+          "correct": 313,
+          "wrong result": 151,
+          "no such column": 40,
+          "aggregate misuse": 3,
+          "other SQL error": 1
+        }
+      },
+      "examples": "$SHARED/examples/spider_realistic_dev.jsonl",
+      "n": 508,
+      "n_scored": 508,
+      "gold_errors": {},
+      "accuracy": {
+        "base_fp16": 0.49015748031496065,
+        "base_fp16 +retry": 0.49606299212598426,
+        "base_zeroshot": 0.49606299212598426,
+        "spider_1p5b_plain": 0.6141732283464567,
+        "spider_1p5b_plan": 0.6161417322834646,
+        "spider_1p5b_sv": 0.6476377952755905,
+        "spider_bird_1p5b_plain": 0.6161417322834646,
+        "spider_bird_1p5b_plain +retry": 0.6161417322834646
+      },
+      "correct": {
+        "base_fp16": 249,
+        "base_fp16 +retry": 252,
+        "base_zeroshot": 252,
+        "spider_1p5b_plain": 312,
+        "spider_1p5b_plan": 313,
+        "spider_1p5b_sv": 329,
+        "spider_bird_1p5b_plain": 313,
+        "spider_bird_1p5b_plain +retry": 313
+      },
+      "accuracy_bird_rule": {
+        "base_fp16": 0.49803149606299213,
+        "base_fp16 +retry": 0.5039370078740157,
+        "base_zeroshot": 0.4881889763779528,
+        "spider_1p5b_plain": 0.6003937007874016,
+        "spider_1p5b_plan": 0.6023622047244095,
+        "spider_1p5b_sv": 0.639763779527559,
+        "spider_bird_1p5b_plain": 0.6003937007874016,
+        "spider_bird_1p5b_plain +retry": 0.6003937007874016
+      },
+      "pred_files": {
+        "base_fp16": "$SHARED/trained/preds_retry/base_fp16_spider_realistic_dev.jsonl",
+        "base_zeroshot": "$SHARED/trained/preds/base_zeroshot_spider_realistic_dev.jsonl",
+        "spider_1p5b_plain": "$SHARED/trained/preds/spider_1p5b_plain_spider_realistic_dev.jsonl",
+        "spider_1p5b_plan": "$SHARED/trained/preds/spider_1p5b_plan_spider_realistic_dev.jsonl",
+        "spider_1p5b_sv": "$SHARED/trained/preds/spider_1p5b_sv_spider_realistic_dev.jsonl",
+        "spider_bird_1p5b_plain": "$SHARED/trained/preds_retry/spider_bird_1p5b_plain_spider_realistic_dev.jsonl"
+      }
+    },
+    "spider_dk_dev": {
+      "levels": {
+        "easy": 110,
+        "medium": 245,
+        "hard": 74,
+        "extra": 105
+      },
+      "outcomes": {
+        "base_fp16": {
+          "correct": 259,
+          "wrong result": 201,
+          "no such column": 58,
+          "ambiguous column": 5,
+          "syntax error": 3,
+          "aggregate misuse": 4,
+          "timeout": 1,
+          "no such function": 3
+        },
+        "base_fp16 +retry": {
+          "correct": 267,
+          "wrong result": 206,
+          "no such column": 47,
+          "ambiguous column": 4,
+          "syntax error": 5,
+          "aggregate misuse": 1,
+          "timeout": 1,
+          "no such function": 3
+        },
+        "base_zeroshot": {
+          "correct": 250,
+          "wrong result": 206,
+          "no such column": 67,
+          "syntax error": 4,
+          "ambiguous column": 3,
+          "other SQL error": 2,
+          "no such function": 1,
+          "aggregate misuse": 1
+        },
+        "spider_1p5b_plain": {
+          "correct": 304,
+          "wrong result": 162,
+          "no such column": 63,
+          "syntax error": 3,
+          "aggregate misuse": 2
+        },
+        "spider_1p5b_plan": {
+          "correct": 298,
+          "wrong result": 182,
+          "ambiguous column": 2,
+          "syntax error": 1,
+          "no such column": 49,
+          "other SQL error": 2
+        },
+        "spider_1p5b_sv": {
+          "correct": 332,
+          "wrong result": 142,
+          "no such column": 55,
+          "ambiguous column": 3,
+          "aggregate misuse": 2
+        },
+        "spider_bird_1p5b_plain": {
+          "correct": 310,
+          "wrong result": 189,
+          "no such column": 27,
+          "aggregate misuse": 5,
+          "ambiguous column": 3
+        },
+        "spider_bird_1p5b_plain +retry": {
+          "correct": 311,
+          "wrong result": 192,
+          "no such column": 24,
+          "aggregate misuse": 4,
+          "ambiguous column": 3
+        }
+      },
+      "examples": "$SHARED/examples/spider_dk_dev.jsonl",
+      "n": 535,
+      "n_scored": 534,
+      "gold_errors": {
+        "spider_dk_dev_0076": "OperationalError: near \".\": syntax error"
+      },
+      "accuracy": {
+        "base_fp16": 0.4850187265917603,
+        "base_fp16 +retry": 0.5,
+        "base_zeroshot": 0.4681647940074906,
+        "spider_1p5b_plain": 0.5692883895131086,
+        "spider_1p5b_plan": 0.5580524344569289,
+        "spider_1p5b_sv": 0.6217228464419475,
+        "spider_bird_1p5b_plain": 0.5805243445692884,
+        "spider_bird_1p5b_plain +retry": 0.5823970037453183
+      },
+      "correct": {
+        "base_fp16": 259,
+        "base_fp16 +retry": 267,
+        "base_zeroshot": 250,
+        "spider_1p5b_plain": 304,
+        "spider_1p5b_plan": 298,
+        "spider_1p5b_sv": 332,
+        "spider_bird_1p5b_plain": 310,
+        "spider_bird_1p5b_plain +retry": 311
+      },
+      "accuracy_bird_rule": {
+        "base_fp16": 0.4681647940074906,
+        "base_fp16 +retry": 0.48314606741573035,
+        "base_zeroshot": 0.45131086142322097,
+        "spider_1p5b_plain": 0.5842696629213483,
+        "spider_1p5b_plan": 0.5786516853932584,
+        "spider_1p5b_sv": 0.6310861423220974,
+        "spider_bird_1p5b_plain": 0.5936329588014981,
+        "spider_bird_1p5b_plain +retry": 0.5955056179775281
+      },
+      "pred_files": {
+        "base_fp16": "$SHARED/trained/preds_retry/base_fp16_spider_dk_dev.jsonl",
+        "base_zeroshot": "$SHARED/trained/preds/base_zeroshot_spider_dk_dev.jsonl",
+        "spider_1p5b_plain": "$SHARED/trained/preds/spider_1p5b_plain_spider_dk_dev.jsonl",
+        "spider_1p5b_plan": "$SHARED/trained/preds/spider_1p5b_plan_spider_dk_dev.jsonl",
+        "spider_1p5b_sv": "$SHARED/trained/preds/spider_1p5b_sv_spider_dk_dev.jsonl",
+        "spider_bird_1p5b_plain": "$SHARED/trained/preds_retry/spider_bird_1p5b_plain_spider_dk_dev.jsonl"
+      }
+    },
+    "bird_dev": {
+      "levels": {
+        "simple": 925,
+        "moderate": 464,
+        "challenging": 145
+      },
+      "outcomes": {
+        "base_fp16": {
+          "no such column": 563,
+          "syntax error": 98,
+          "wrong result": 503,
+          "correct": 282,
+          "other SQL error": 9,
+          "aggregate misuse": 15,
+          "no such function": 40,
+          "timeout": 5,
+          "too many rows": 1,
+          "ambiguous column": 17,
+          "no such table": 1
+        },
+        "spider_1p5b_plain": {
+          "syntax error": 70,
+          "no such column": 514,
+          "correct": 354,
+          "wrong result": 542,
+          "too many rows": 2,
+          "aggregate misuse": 6,
+          "no such function": 34,
+          "timeout": 3,
+          "ambiguous column": 4,
+          "no such table": 4,
+          "other SQL error": 1
+        },
+        "spider_bird_1p5b_plain": {
+          "no such column": 275,
+          "wrong result": 673,
+          "syntax error": 30,
+          "correct": 549,
+          "other SQL error": 1,
+          "too many rows": 1,
+          "no such table": 2,
+          "timeout": 1,
+          "no such function": 2
+        },
+        "spider_bird_1p5b_plain +retry": {
+          "no such column": 269,
+          "wrong result": 679,
+          "syntax error": 30,
+          "correct": 550,
+          "other SQL error": 1,
+          "too many rows": 1,
+          "no such table": 2,
+          "timeout": 1,
+          "no such function": 1
+        }
+      },
+      "examples": "$SHARED/examples/bird_dev.jsonl",
+      "n": 1534,
+      "n_scored": 1534,
+      "gold_errors": {},
+      "accuracy": {
+        "base_fp16": 0.18383311603650587,
+        "spider_1p5b_plain": 0.23076923076923078,
+        "spider_bird_1p5b_plain": 0.3578878748370274,
+        "spider_bird_1p5b_plain +retry": 0.35853976531942633
+      },
+      "correct": {
+        "base_fp16": 282,
+        "spider_1p5b_plain": 354,
+        "spider_bird_1p5b_plain": 549,
+        "spider_bird_1p5b_plain +retry": 550
+      },
+      "accuracy_bird_rule": {
+        "base_fp16": 0.20795306388526727,
+        "spider_1p5b_plain": 0.25358539765319427,
+        "spider_bird_1p5b_plain": 0.40091264667535853,
+        "spider_bird_1p5b_plain +retry": 0.40221642764015647
+      },
+      "pred_files": {
+        "base_fp16": "$SHARED/trained/preds/base_fp16_bird_dev.jsonl",
+        "spider_1p5b_plain": "$SHARED/trained/preds/spider_1p5b_plain_bird_dev.jsonl",
+        "spider_bird_1p5b_plain": "$SHARED/trained/preds_retry/spider_bird_1p5b_plain_bird_dev.jsonl"
+      }
+    }
+  },
+  "systems": [
+    "base_fp16",
+    "base_fp16 +retry",
+    "base_zeroshot",
+    "spider_1p5b_plain",
+    "spider_1p5b_plan",
+    "spider_1p5b_sv",
+    "spider_bird_1p5b_plain",
+    "spider_bird_1p5b_plain +retry"
+  ]
+}
