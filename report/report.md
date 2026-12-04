@@ -130,10 +130,10 @@ Execution accuracy (%). All models are Qwen2.5-Coder-1.5B, greedy decoding, prom
 | 1 | Base model, zero-shot | 60.4 | 46.8 | 49.0 | 48.5 | 18.4 |
 | 2 | Fine-tuned on Spider | 71.5 | 56.2 | 61.4 | 56.9 | 23.1 |
 | 3 | Fine-tuned on Spider + BIRD | 71.0 | 57.5 | 61.6 | 58.1 | **35.8** |
-| 4 | Best fine-tuned model + execute-and-retry | TODO | TODO | TODO | TODO | TODO |
+| 4 | Best fine-tuned model (Spider + BIRD) + execute-and-retry | 71.0 | 57.6 | 61.6 | 58.2 | 35.9 |
 | | *n scored* | 1,034 | 1,034 | 508 | 534 | 1,534 |
 
-TODO (D): fill row 4 once Track A publishes the Spider + BIRD adapter to Drive (`notebooks/track_d_retry.ipynb` with `MODEL = "spider_bird_1p5b_plain"`). TODO (B): check the BIRD dev *n scored* against the harness output.
+Row 4 was run by A on Dec 3 (`scripts/retry.py` on a T4, scored with the harness at `--gold-timeout 600`, so all 1,534 BIRD dev questions are scored; at the default 300 s, `bird_dev_0701` can time out on a slow machine and is then excluded for every system). TODO (B): confirm the final table uses the same gold timeout everywhere.
 
 Under BIRD's own rule (result sets equal, column order matters), BIRD dev is 20.7 (base), 25.4 (Spider only) and 40.1 (Spider + BIRD).
 
@@ -175,7 +175,19 @@ On the zero-shot base model (the Dec 3 milestone run):
 
 Retry never hurts, since only failing queries are retried, but it gains little. About 70% of retries repeat the exact query that just failed: the model was never trained to read an error message, and greedy decoding has no reason to change its answer. Most failures are invented column names (`no such column`: 77 of 97 on Spider dev).
 
-TODO (D): add the fine-tuned model's retry numbers (row 4). If time allows, test whether a richer error message (listing the table's real columns) or rejecting a repeated query helps.
+On the best fine-tuned model (Spider + BIRD, row 4):
+
+| Set | No retry | With retry | Gain | Failed first try | Retry repeats failed SQL | Fixed | Broken |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Spider dev | 71.0 | 71.0 | +0.0 | 70 | 64 (91%) | 0 | 0 |
+| Spider-Syn | 57.5 | 57.6 | +0.1 | 106 | 95 (90%) | 1 | 0 |
+| Spider-Realistic | 61.6 | 61.6 | +0.0 | 45 | 43 (96%) | 0 | 0 |
+| Spider-DK | 58.1 | 58.2 | +0.2 | 35 | 27 (77%) | 1 | 0 |
+| BIRD dev | 35.8 | 35.9 | +0.1 | 311 | 295 (95%) | 1 | 0 |
+
+On the fine-tuned model retry does almost nothing: 3 questions fixed across all five sets. Fine-tuning makes the model more confident in its first answer, so it repeats the failed query even more often (77–96% against about 70% for the base model). On BIRD dev, 275 of the 311 failures are `no such column`, so the error-feedback idea targets the right failures; the model just doesn't use the feedback.
+
+TODO (D): if time allows, test whether a richer error message (listing the table's real columns) or rejecting a repeated query helps.
 
 ### 7.5 Exploratory: plan, then SQL
 

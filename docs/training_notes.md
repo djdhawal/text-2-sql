@@ -62,7 +62,8 @@ Everything from these runs is in the shared Drive folder, under `text2sql_shared
 | `trained/runs/*.log`, `*.sh` | Training logs and the exact commands that were run |
 | `trained/preds/<model>_<set>.jsonl` | Predictions in the shared PredictionRow format, ready for Track B's harness |
 | `trained/preds/<model>_<set>.score.txt`, `.rows.jsonl` | Quick-scorer results, overall and per question |
-| `trained/results_official/` | Track B's harness on every prediction file: `results.md`, `results.json`, `rows/` |
+| `trained/preds_retry/spider_bird_1p5b_plain_<set>.jsonl` | Row 4: attempt 0 + retry rows for the Spider + BIRD model (score these instead of the originals) |
+| `trained/results_official/` | Track B's harness on every prediction file, including row 4: `results.md`, `results.json`, `rows/` |
 
 Model names: `base_fp16` (zero-shot), `base_zeroshot` (the same base model loaded in 4-bit; superseded by `base_fp16`), `spider_1p5b_plain`, `spider_bird_1p5b_plain`, `spider_1p5b_sv` (use the `_sv` eval files), `spider_1p5b_plan` (needs `--target-format plan_sql`). To predict with an adapter on Colab (T4):
 
@@ -72,7 +73,7 @@ python scripts/predict.py --adapter $SHARED/trained/runs/spider_1p5b_plain/adapt
   --examples $SHARED/examples/spider_dev.jsonl --out preds/x.jsonl --model-name spider_1p5b_plain
 ```
 
-Track A keeps the master copy in a private GCS bucket (`gs://adsp-capstone-dhawal-t2s/trackc_runs/t2s_outputs_2026-12-02.tgz`, every run so far) and publishes it to Drive with [notebooks/track_a_publish_models.ipynb](../notebooks/track_a_publish_models.ipynb). The training VM (`t2s-trackc-t4`) is stopped with its disk kept, in case more runs are needed.
+Track A keeps the master copy in a private GCS bucket (`gs://adsp-capstone-dhawal-t2s/trackc_runs/t2s_outputs_2026-12-03.tgz`, every run so far, plus the row-4 retry files) and publishes it to Drive with [notebooks/track_a_publish_models.ipynb](../notebooks/track_a_publish_models.ipynb). The training VM (`t2s-trackc-t4`) is stopped with its disk kept, in case more runs are needed.
 
 ## Official results (Track B's harness)
 
@@ -83,6 +84,7 @@ Track A keeps the master copy in a private GCS bucket (`gs://adsp-capstone-dhawa
 | Base, zero-shot (`base_fp16`) | 60.4 | 46.8 | 49.0 | 48.5 | 18.4 |
 | Fine-tuned on Spider (`spider_1p5b_plain`) | 71.5 | 56.2 | 61.4 | 56.9 | 23.1 |
 | Fine-tuned on Spider + BIRD (`spider_bird_1p5b_plain`) | 71.0 | 57.5 | 61.6 | 58.1 | **35.8** |
+| Spider + BIRD + execute-and-retry (row 4, Dec 3; see [retry.md](retry.md)) | 71.0 | 57.6 | 61.6 | 58.2 | 35.9 |
 | Ablation: Spider with sample values (`spider_1p5b_sv`) | 71.7 | **60.3** | **64.8** | **62.2** | not run |
 | Exploratory: plan, then SQL (`spider_1p5b_plan`) | 71.5 | 56.6 | 61.6 | 55.8 | not run |
 
