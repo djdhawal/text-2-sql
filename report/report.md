@@ -22,7 +22,7 @@
 
 *Owner: D. Write last.*
 
-TODO (about 150 words): task; model (Qwen2.5-Coder-1.5B, QLoRA, one T4); data (Spider + BIRD train); evaluation on five held-out sets that each test a different kind of generalization; headline numbers (fine-tuning +11 points on Spider dev; adding BIRD +12.7 on BIRD dev; sample values +3 to +5 on the robustness sets; execute-and-retry +X); one-sentence takeaway.
+TODO (about 150 words): task; model (Qwen2.5-Coder-1.5B, QLoRA, one T4); data (Spider + BIRD train); evaluation on five held-out sets that each test a different kind of generalization; headline numbers (fine-tuning +11 points on Spider dev; adding BIRD +12.7 on BIRD dev; sample values +3 to +5 on the robustness sets; execute-and-retry +0.6 to +1.5 on the base model but only +0.0 to +0.1 on the fine-tuned model); one-sentence takeaway.
 
 ## 1 Introduction
 
@@ -202,7 +202,7 @@ TODO (D): if time allows, test whether a richer error message (listing the table
 
 ### 7.5 Exploratory: plan, then SQL
 
-The model first writes a query plan derived from the gold SQL with sqlglot, then the SQL. On Spider dev this gives 71.5, Syn 56.6, Realistic 61.6, DK 55.8: no gain over plain SQL on any set. The plan is a function of the SQL, so it carries no information the SQL doesn't. TODO (A or C): keep as a short negative result, or move to an appendix.
+The model first writes a query plan derived from the gold SQL with sqlglot, then the SQL. On Spider dev this gives 71.5, Syn 56.6, Realistic 61.6, DK 55.8: no gain over plain SQL on any set. The plan is a function of the SQL, so it carries no information the SQL doesn't.
 
 ## 8 Error analysis
 

@@ -192,7 +192,7 @@ def main(argv: Optional[Sequence[str]] = None, generator: Optional[Generator] = 
                 done += len(idx)
                 if bi % 10 == 0 or bi == len(batches):
                     el = time.time() - t1
-                    print(f"batch {bi}/{len(batches)} | {done}/{len(pending)} | {done / el:.2f} ex/s", flush=True)
+                    print(f"batch {bi}/{len(batches)} | {done}/{len(pending)} | {done / max(el, 1e-6):.2f} ex/s", flush=True)
 
     retried_sql = {ex.id: extract_sql(raw.get(ex.id, ""), "sql") for ex in todo}
     rows = merge_attempts(examples, first, retried_sql, model_name)
