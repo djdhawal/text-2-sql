@@ -94,6 +94,22 @@ Name the output `<model>_<set>.jsonl` and keep it in its own folder (the noteboo
 - **Most failures are invented columns** (`no such column`: 77 of 97 on Spider dev). The error names the bad column, but the model keeps using it.
 - **The gains are concentrated in the hardest questions:** the "extra" tier rises 2–3 points on Spider dev, Realistic and DK.
 
+### Best fine-tuned model (`spider_bird_1p5b_plain`, results row 4), Dec 3
+
+Run by Track A on the training VM (T4) with `scripts/retry.py` (batch 32, `--max-new-tokens 512` for BIRD dev), scored with the harness at `--gold-timeout 600`. Retry files are in `text2sql_shared/trained/preds_retry/`, the full table in `text2sql_shared/trained/results_official/`.
+
+| Set | No retry | With retry | Gain | Retried | Retry runs | Retry = same SQL | Fixed | Broken |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Spider dev | 71.0 | 71.0 | +0.0 | 70 | 4 | 64 (91%) | 0 | 0 |
+| Spider-Syn | 57.5 | 57.6 | +0.1 | 106 | 10 | 95 (90%) | 1 | 0 |
+| Spider-Realistic | 61.6 | 61.6 | +0.0 | 45 | 1 | 43 (96%) | 0 | 0 |
+| Spider-DK | 58.1 | 58.2 | +0.2 | 35 | 4 | 27 (77%) | 1 | 0 |
+| BIRD dev | 35.8 | 35.9 | +0.1 | 311 | 7 | 295 (95%) | 1 | 0 |
+
+BIRD dev under BIRD's own rule: 40.1 without retry, 40.2 with it. BIRD dev failures: `no such column` 275, syntax error 30, `no such table` 2, `no such function` 2, other 1, timeout 1.
+
+**What it shows:** the fine-tuned model ignores the feedback even more than the base model. About 90% of its retries repeat the failed SQL (70% for the base model), and only 3 questions are fixed across all five sets. The first attempt already gets the easy fixes right, and greedy decoding from a fine-tuned model is very confident in its original answer.
+
 ## Tests
 
 `tests/test_retry.py`, with a small SQLite database and a fake model in place of the real one: failure detection (errors, timeouts, empty, read-only), the prompt layout, the output rows, `--dry-run`, `--resume`, and an end-to-end check that the harness scores `+retry` (25% to 75% on the toy set).
