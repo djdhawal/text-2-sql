@@ -9,7 +9,7 @@
 | Abstract, 1 Introduction, 9 Conclusion | D (lead), everyone reviews | Draft below, finish last |
 | 2 Related work | All (one paragraph per track) | TODO |
 | 3 Data and prompt | A | TODO, outline below |
-| 4 Training | C (A ran the runs) | TODO, outline below |
+| 4 Training | C (A ran the runs) | Draft below (C to review) |
 | 5 Inference and execute-and-retry | D | Draft below |
 | 6 Evaluation | B | TODO, outline below |
 | 7 Results | D | Draft below; row 4 pending |
@@ -68,15 +68,26 @@ TODO. Suggested content:
 
 *Owner: C. Source: `docs/training_notes.md`.*
 
-TODO. Suggested content:
+**Method.** We fine-tune Qwen2.5-Coder-1.5B (base) with QLoRA on one NVIDIA T4 (16 GB, no bf16, no FlashAttention-2). The base model is loaded in 4-bit NF4 with double quantization and fp16 compute. LoRA adapters (r = 16, alpha = 32, dropout 0.05) sit on every attention and MLP projection (q, k, v, o, gate, up, down): 18.5M trainable parameters, 1.2% of the model. The model reads the prompt (schema + question, prompt v1) and the loss is computed on the SQL and end-of-sequence tokens only. We train for one epoch with an effective batch of 16, paged 8-bit AdamW, learning rate 2e-4 with a cosine schedule and 3% warmup, length-grouped batches and gradient checkpointing. All runs use seed 42.
 
-- **Setup:** QLoRA with a 4-bit NF4 base and fp16 compute; LoRA r=16, alpha=32, on all attention and MLP projections (18.5M trainable parameters, 1.2%); loss on SQL tokens only; 1 epoch; effective batch 16; lr 2e-4, cosine; max length 3,072 tokens.
-- **Runs:**
-  - Spider-only: 535 steps, 127 min.
-  - Spider + BIRD: 17,054 rows, 1,066 steps, 301 min.
-  - Sample-values ablation: 8,386 rows, 525 steps, 216 min.
-  - Exploratory plan-then-SQL run.
-- **Memory and throughput** on a T4: why the micro-batch must be 1, and the speed numbers.
+**Sequence length.** Rows longer than 3,072 tokens are dropped, never truncated, because a truncated schema or SQL would teach the model something false. This keeps every Spider train row and 94.8% of BIRD train (464 of 8,968 BIRD rows dropped). BIRD has many wide text columns, so adding sample values makes its prompts far longer (median 518 tokens plain, 1,591 with sample values; 16.5% over 3,072). Training on that file would drop the largest schemas and bias the comparison, so the sample-values ablation runs on Spider only.
+
+**Runs.**
+
+| Run | Train data | Rows kept | Steps | Time (T4) | Final train loss |
+|---|---|---:|---:|---:|---:|
+| Spider only | Spider train | 8,550 | 535 | 127 min | ~0.10 |
+| Spider + BIRD | Spider train + BIRD train | 17,054 | 1,066 | 301 min | 0.182 |
+| Sample-values ablation | Spider train with sample values | 8,386 | 525 | 216 min | 0.177 |
+| Exploratory: plan, then SQL | Spider train + sqlglot plans | 8,550 | 535 | 140 min | 0.089 |
+
+Each setting was trained once. Track A ran the Spider-only, sample-values and plan runs on Nov 30 and the Spider + BIRD run on Dec 2, on Track C's behalf. The exact commands and logs are in `text2sql_shared/trained/runs/`. Training loss is not comparable across rows, because the data and prompts differ.
+
+**Memory and throughput.** Qwen's vocabulary has 152k tokens, so the logits for even a few long rows take gigabytes. With a micro-batch of 4 the first (longest) batch runs out of memory on a T4, so we use a micro-batch of 1 with 16 gradient-accumulation steps; peak memory is 5.6 GB. A step of 16 rows takes about 14 s, and the 4-bit kernels, not the batch size, limit the speed. Computing the loss only on target positions gives the same loss and gradients as the standard loss (1.031540 in both, checked on GPU) with about 10x less logits memory. On a fp16 base, plain LoRA is 1.35x faster (10.0 vs 13.5 s per step), but we keep QLoRA as planned.
+
+**What training bought.** Section 7 has the numbers: fine-tuning on Spider adds about 11 points on Spider dev and 7–12 on the robustness sets; adding BIRD adds 12.7 points on BIRD dev (23.1 to 35.8) at no cost on the Spider sets. The exploratory plan-then-SQL run (the model first writes a query plan derived from the gold SQL) gave no gain on any set (Section 7.5).
+
+**Limitations of the training study.** One seed per setting, so the paired tests in Section 7 cover which questions were sampled, not run-to-run variation. One model size. The sample-values run kept 1.9% fewer rows than its plain counterpart, which if anything works against it.
 
 ## 5 Inference and execute-and-retry
 
