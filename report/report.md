@@ -7,11 +7,11 @@
 | Section | Owner | Status |
 |---|---|---|
 | Abstract, 1 Introduction, 9 Conclusion | D (lead), everyone reviews | Draft below, finish last |
-| 2 Related work | All (one paragraph per track) | TODO |
+| 2 Related work | All (one paragraph per track) | Evaluation paragraph (B) drafted; others TODO |
 | 3 Data and prompt | A | TODO, outline below |
 | 4 Training | C (A ran the runs) | Draft below (C to review) |
 | 5 Inference and execute-and-retry | D | Draft below |
-| 6 Evaluation | B | TODO, outline below |
+| 6 Evaluation | B | Draft below |
 | 7 Results | D | Draft below; row 4 pending |
 | 8 Error analysis | A leads, 25 failures per person | TODO (Dec 5) |
 | Appendix: reproduction | All | Outline below |
@@ -47,7 +47,7 @@ We fine-tune a small open code model, Qwen2.5-Coder-1.5B, with QLoRA on a single
 *Owner: all, one paragraph per track. Check every citation before submitting.*
 
 - **Benchmarks:** Spider (Yu et al., 2018); BIRD (Li et al., 2023); Spider-Syn (Gan et al., 2021); Spider-Realistic (Deng et al., 2021); Spider-DK (Gan et al., 2021). TODO (A)
-- **Evaluation:** execution accuracy and the test-suite metric (Zhong et al., 2020). TODO (B)
+- **Evaluation** (B). Spider introduced two metrics: exact set match, which compares the predicted and gold queries clause by clause, and execution accuracy, which compares their results (Yu et al., 2018). Exact match rejects correct queries written differently from the gold. Execution accuracy accepts wrong queries whose result happens to match on the one database provided. Zhong et al. (2020) reduce those false positives with test-suite accuracy: each query is run on a set of distilled databases built to tell close queries apart, and their `result_eq` matching rule is the one we use. BIRD (Li et al., 2023) reports execution accuracy with a simpler set comparison, plus a valid efficiency score that also rewards fast queries. We report execution accuracy with the test-suite matching rule on all five sets and BIRD's own rule on BIRD dev (section 6).
 - **Parameter-efficient fine-tuning:** LoRA (Hu et al., 2021); QLoRA (Dettmers et al., 2023); Qwen2.5-Coder (Hui et al., 2024). TODO (C)
 - **Execution feedback and self-correction:** e.g. self-debugging with execution results (Chen et al., 2023); execution-guided decoding. TODO (D)
 
@@ -113,20 +113,70 @@ TODO (D): one sentence on cost: under 2 minutes per evaluation set on a T4, sinc
 
 *Owner: B. Source: `docs/evaluation.md`.*
 
-TODO. Suggested content:
+Every number in this report comes from one evaluation harness (`scripts/evaluate.py`), applied the same way to every system and every evaluation set. Its input is a folder of prediction files. Its output is the results table, the breakdowns below, and one row per question that the significance tests and the error analysis read.
 
-- **Metric: execution accuracy.** A prediction is correct when it returns the same result as the gold query. The match rule:
-  - any column order;
-  - rows compared as a multiset, or in order when the gold query has a top-level `ORDER BY`;
-  - floats rounded to 6 decimals.
-- **Wrong:** an SQL error, a timeout (max(30 s, 3× the gold query's time)), more than 100k rows, or an empty prediction.
-- **Differences from the official Spider script**, and BIRD's own rule (reported for BIRD dev).
-- **Breakdowns:** Spider hardness (a port of the official `eval_hardness`), BIRD difficulty, Spider-DK knowledge type.
-- **Validation:**
-  - gold-as-prediction gives 100%;
-  - hardness labels match the official ones on all 1,034 dev questions;
-  - the match rule agrees with the official `result_eq` on 2,642 test queries.
-- **Significance:** exact McNemar test on per-question outcomes.
+### 6.1 Metric
+
+We report **execution accuracy**: a prediction is correct when it runs on the question's database and returns the same result as the gold query. "The same result" follows the Spider execution-match rule (`result_eq` in the test-suite evaluation of Zhong et al., 2020):
+
+- the two results have the same number of rows and columns;
+- **column order does not matter:** the prediction matches if some reordering of its columns, the same for every row, makes the results equal, so `SELECT name, age` matches `SELECT age, name`;
+- rows are compared as a **multiset** (duplicates count), or as an **ordered list** when the gold query has a top-level `ORDER BY`;
+- two empty results match;
+- floats are rounded to 6 decimals, and `1` equals `1.0` (section 6.3).
+
+A prediction is **wrong** if it raises an SQL error, is empty or missing, returns more than 100,000 rows, or runs past its time limit. The time limit is max(30 s, 3× the gold query's own time), so the limit is relative to the machine and a correct but slow query on a large BIRD database is not cut off.
+
+We use the same rule on all five sets, so the columns of the results table are comparable. For BIRD dev we also report **BIRD's official rule** (Li et al., 2023), which compares the two results as sets: duplicates and row order are ignored, but column order matters. That number is directly comparable with published BIRD results.
+
+### 6.2 Running the queries
+
+Databases are opened read-only and `ATTACH` is blocked, so a generated query cannot change or reach outside its database. Each gold query runs once per question and its result is shared by every system, which keeps the full table to about 16 minutes on a laptop CPU for 8 systems over 5 sets (4,645 questions).
+
+A question whose gold query fails is excluded for every system, so all systems share one denominator. One gold query has a syntax error (`spider_dk_dev_0076`), which leaves 534 Spider-DK questions. The gold queries also get a time limit, of 1,800 s. The slowest one, `bird_dev_0701`, takes 300 to 600 s on a Colab CPU and 795 s on a laptop. At a shorter limit it would be dropped on some machines but not others, and the BIRD denominator would depend on where the table was built. With 1,800 s, all 1,534 BIRD dev questions are scored for every system.
+
+### 6.3 Differences from the official scripts
+
+We follow the official Spider execution rule with three changes, each chosen to make the verdict independent of how a query is written or where it runs:
+
+| | Official Spider script | Our harness | Why |
+|---|---|---|---|
+| When row order matters | `order by` anywhere in the gold SQL | Only a top-level `ORDER BY` (parsed with sqlglot) | An `ORDER BY ... LIMIT` inside a subquery does not order the output |
+| Floats | Compared exactly | Rounded to 6 decimals | Equivalent computations (`avg(x)` vs `sum(x) / count(x)`) can differ in the last bits |
+| Column-order search | Pruned with a random sample of 20 rows | Exact: candidate columns must hold the same multiset of values | Deterministic |
+
+The float rounding matters in practice. BIRD's own rule does not round, and one question (`bird_dev_1473`) returns a float that matches the gold result exactly on one machine and differs in the last bits on another. As a result, the base model's BIRD-rule score is 20.8 on one machine and 20.7 on the other. The Spider-rule numbers are the same on both.
+
+### 6.4 Breakdowns
+
+Besides the overall score, the harness breaks every result down three ways:
+
+- **Spider difficulty.** The four Spider sets use the official hardness levels (easy, medium, hard, extra), computed from each gold query. Spider's evaluation script computes them from its own parsed representation of the SQL, which the robustness sets do not ship. We therefore ported the official `eval_hardness` rules to sqlglot, including their quirks, so every Spider-style set gets labels from the same code.
+- **BIRD difficulty.** BIRD dev uses BIRD's own labels: simple, moderate and challenging, with 925, 464 and 145 questions.
+- **Spider-DK knowledge type.** Spider-DK is also broken down by the kind of domain knowledge each question needs.
+
+The harness also reports an **outcome share** for each system and set: correct, wrong result, `no such column`, syntax error, timeout, and so on. They show, for example, that `no such column` (an invented column name) is the most common execution error for every system on every set. Finally, it reports the **effect of execute-and-retry**: how many questions the retry fixes and how many it breaks.
+
+### 6.5 Validation
+
+We checked the harness against the official tools before scoring any model:
+
+| Check | Result |
+|---|---|
+| Gold SQL scored as the prediction | 100% on every scored question of all five evaluation sets (e.g. 1,034 of 1,034 on Spider dev) |
+| Hardness port vs the official labels | Identical on all 1,034 Spider dev questions (easy 248, medium 446, hard 174, extra 166); 8,656 of 8,659 on Spider train, where the 3 differences are parse errors in the official annotations |
+| Match rule vs the official `result_eq` | Same verdict on all 2,642 query pairs that ran: the Spider dev gold queries and altered versions of them (columns reversed, sort flipped or dropped, `DISTINCT` or `WHERE` dropped, `LIMIT` changed, `avg` rewritten). 1,641 pairs match and 1,001 do not; all 347 column-reversed queries match, as they should |
+| Reproducibility | The final table was built twice: on the training VM, and from the shared files on a laptop. Every number in the main table agrees |
+
+### 6.6 Significance
+
+Every system is scored on the same questions, so we compare two systems with an **exact two-sided McNemar test** on the questions where exactly one of them is correct (`scripts/compare_models.py`). We report the net number of questions gained and the p-value. The test accounts for which questions happen to be in each evaluation set. It does not account for training randomness: each setting was trained once, with one seed.
+
+### 6.7 Limits of execution accuracy
+
+Execution accuracy on a single database can accept a wrong query whose result happens to match. The clearest case is an empty gold result, which any query returning no rows matches. Of the Spider + BIRD model's 734 correct answers on Spider dev, 39 (5.3%) are on questions whose gold result is empty. The share is highest on Spider-DK: 43 of 310 correct answers (13.9%). No BIRD dev gold query returns an empty result.
+
+Zhong et al. (2020) reduce these false positives by running each query on a suite of distilled databases, not just the one shipped database. Distilled test suites were released for Spider but not for BIRD, so to keep all five sets on one metric we use single-database execution accuracy everywhere. Our numbers should be read as an upper bound on what test-suite accuracy would give.
 
 ## 7 Results
 
