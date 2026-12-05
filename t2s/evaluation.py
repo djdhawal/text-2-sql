@@ -64,7 +64,7 @@ __all__ = [
 class EvalConfig:
     pred_timeout_s: float = 30.0       # floor of the prediction timeout
     pred_timeout_factor: float = 3.0   # prediction may take this x the gold time
-    gold_timeout_s: float = 300.0
+    gold_timeout_s: float = 1800.0    # bird_dev_0701 takes 795 s on a laptop, 300-600 s on Colab
     max_rows: int = 100_000            # predictions returning more rows are wrong
     workers: int = 0                   # 0 = os.cpu_count(); 1 = no subprocesses
 
