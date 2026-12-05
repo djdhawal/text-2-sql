@@ -23,7 +23,7 @@ On Colab, copy the shared folder to local disk first (see [formats.md](formats.m
 | `--out-dir` | `results` | Output folder |
 | `--sets`, `--models` | all | Only score these |
 | `--pred-timeout`, `--pred-timeout-factor` | 30 s, 3 | A prediction may take max(30 s, 3 x the gold query's time) |
-| `--gold-timeout` | 300 s | |
+| `--gold-timeout` | 1,800 s | Long enough for every gold query on a laptop or a Colab CPU (`bird_dev_0701` takes 795 s on a laptop). Use the default for every reported number |
 | `--max-rows` | 100,000 | Predictions returning more rows (and more than gold) are wrong |
 | `--workers` | all CPUs | Worker processes; `1` runs in-process |
 | `--allow-missing-db` | off | Score the rest when a database is missing. Otherwise the script exits 2 before scoring |
@@ -54,7 +54,7 @@ A prediction is **correct** when it runs and returns the same result as the gold
 
 **Wrong:** an SQL error, a timeout, more than `--max-rows` rows, an empty `pred_sql`, or no prediction for the question.
 
-**BIRD rule.** For comparison with published BIRD numbers, each row also records `ex_bird`, BIRD's official rule: `set(pred_rows) == set(gold_rows)`. Under that rule duplicates and row order are ignored, columns must be in the same order, and floats are not rounded. `results.md` reports it for BIRD dev only. The main table uses the Spider rule on every set, so all columns are comparable.
+**BIRD rule.** For comparison with published BIRD numbers, each row also records `ex_bird`, BIRD's official rule: `set(pred_rows) == set(gold_rows)`. Under that rule duplicates and row order are ignored, columns must be in the same order, and floats are not rounded. `results.md` reports it for BIRD dev only. The main table uses the Spider rule on every set, so all columns are comparable. Because BIRD's rule does not round floats, a float result can match on one machine and not on another (`bird_dev_1473` for the base model: 20.8 on one machine, 20.7 on another); the Spider-rule numbers do not have this problem.
 
 **Safety.** Databases are opened read-only, `ATTACH` is blocked, and a progress handler stops queries at the timeout.
 
@@ -69,14 +69,14 @@ A prediction is **correct** when it runs and returns the same result as the gold
 
 ## Gold queries that fail, and the known quirks
 
-A question whose gold SQL errors or times out (after `--gold-timeout`, 300 s) is **excluded for every system** and listed in the notes of `results.md`. All systems use the same denominator.
+A question whose gold SQL errors or times out (after `--gold-timeout`, 1,800 s) is **excluded for every system** and listed in the notes of `results.md`. All systems use the same denominator.
 
 The three eval quirks Track A reported:
 
 | id | Problem | How it is scored |
 |---|---|---|
 | `spider_dk_dev_0076` | Gold SQL has a syntax error | Excluded (gold error) |
-| `bird_dev_0518`, `bird_dev_0701` | Gold takes over 30 s on a Colab CPU | Scored. The gold timeout is 300 s, and a prediction gets 3x the gold time, so a correct prediction is not cut off |
+| `bird_dev_0518`, `bird_dev_0701` | Gold takes over 30 s (`bird_dev_0701`: 300-600 s on Colab, 795 s on a laptop) | Scored. The gold timeout is 1,800 s (at 600 s `bird_dev_0701` still times out on a laptop and is excluded), and a prediction gets 3x the gold time, so a correct prediction is not cut off |
 
 ## Difficulty breakdowns
 
