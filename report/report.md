@@ -48,7 +48,7 @@ We fine-tune a small open code model, Qwen2.5-Coder-1.5B, with QLoRA on a single
 
 - **Benchmarks:** Spider (Yu et al., 2018); BIRD (Li et al., 2023); Spider-Syn (Gan et al., 2021); Spider-Realistic (Deng et al., 2021); Spider-DK (Gan et al., 2021). TODO (A)
 - **Evaluation** (B). Spider introduced two metrics: exact set match, which compares the predicted and gold queries clause by clause, and execution accuracy, which compares their results (Yu et al., 2018). Exact match rejects correct queries written differently from the gold. Execution accuracy accepts wrong queries whose result happens to match on the one database provided. Zhong et al. (2020) reduce those false positives with test-suite accuracy: each query is run on a set of distilled databases built to tell close queries apart, and their `result_eq` matching rule is the one we use. BIRD (Li et al., 2023) reports execution accuracy with a simpler set comparison, plus a valid efficiency score that also rewards fast queries. We report execution accuracy with the test-suite matching rule on all five sets and BIRD's own rule on BIRD dev (section 6).
-- **Parameter-efficient fine-tuning:** LoRA (Hu et al., 2021); QLoRA (Dettmers et al., 2023); Qwen2.5-Coder (Hui et al., 2024). TODO (C)
+- **Parameter-efficient fine-tuning** (C). LoRA (Hu et al., 2021) keeps the pretrained weights fixed and trains small low-rank matrices added to each Transformer layer, so only a small share of the parameters is trained. QLoRA (Dettmers et al., 2023) backpropagates gradients through a frozen 4-bit quantized model into LoRA adapters, using three techniques: the 4-bit NormalFloat (NF4) data type, double quantization of the quantization constants, and paged optimizers that avoid memory spikes during gradient checkpointing. Our training script uses all three (4-bit NF4 with double quantization, and paged 8-bit AdamW), which lets a 1.5B model train on one T4. The base model is Qwen2.5-Coder-1.5B (Hui et al., 2024), part of a series of code models from 0.5B to 32B parameters built on the Qwen2.5 architecture and further pretrained on over 5.5 trillion tokens. We did not compare QLoRA with full fine-tuning or with other adapter methods, so we cannot say what it costs in accuracy here.
 - **Execution feedback and self-correction:** e.g. self-debugging with execution results (Chen et al., 2023); execution-guided decoding. TODO (D)
 
 ## 3 Data and prompt
@@ -68,24 +68,24 @@ TODO. Suggested content:
 
 *Owner: C. Source: `docs/training_notes.md`.*
 
-**Method.** We fine-tune Qwen2.5-Coder-1.5B (base) with QLoRA on one NVIDIA T4 (16 GB, no bf16, no FlashAttention-2). The base model is loaded in 4-bit NF4 with double quantization and fp16 compute. LoRA adapters (r = 16, alpha = 32, dropout 0.05) sit on every attention and MLP projection (q, k, v, o, gate, up, down): 18.5M trainable parameters, 1.2% of the model. The model reads the prompt (schema + question, prompt v1) and the loss is computed on the SQL and end-of-sequence tokens only. We train for one epoch with an effective batch of 16, paged 8-bit AdamW, learning rate 2e-4 with a cosine schedule and 3% warmup, length-grouped batches and gradient checkpointing. All runs use seed 42.
+**Method.** We fine-tune Qwen2.5-Coder-1.5B (base) with QLoRA on one NVIDIA T4 (which has no bf16 and no FlashAttention-2). The base model is loaded in 4-bit NF4 with double quantization and fp16 compute. LoRA adapters (r = 16, alpha = 32, dropout 0.05) sit on every attention and MLP projection (q, k, v, o, gate, up, down): 18.5M trainable parameters, 1.2% of the model. The model reads the prompt (schema + question, prompt v1) and the loss is computed on the SQL and end-of-sequence tokens only. We train for one epoch with an effective batch of 16, paged 8-bit AdamW, learning rate 2e-4 with a cosine schedule and 3% warmup, length-grouped batches and gradient checkpointing. All runs use seed 42.
 
 **Sequence length.** Rows longer than 3,072 tokens are dropped, never truncated, because a truncated schema or SQL would teach the model something false. This keeps every Spider train row and 94.8% of BIRD train (464 of 8,968 BIRD rows dropped). BIRD has many wide text columns, so adding sample values makes its prompts far longer (median 518 tokens plain, 1,591 with sample values; 16.5% over 3,072). Training on that file would drop the largest schemas and bias the comparison, so the sample-values ablation runs on Spider only.
 
 **Runs.**
 
-| Run | Train data | Rows kept | Steps | Time (T4) | Final train loss |
-|---|---|---:|---:|---:|---:|
-| Spider only | Spider train | 8,550 | 535 | 127 min | ~0.10 |
-| Spider + BIRD | Spider train + BIRD train | 17,054 | 1,066 | 301 min | 0.182 |
-| Sample-values ablation | Spider train with sample values | 8,386 | 525 | 216 min | 0.177 |
-| Exploratory: plan, then SQL | Spider train + sqlglot plans | 8,550 | 535 | 140 min | 0.089 |
+| Run | Train data | Rows kept | Steps | Time (T4) | Mean train loss | Peak GPU memory |
+|---|---|---:|---:|---:|---:|---:|
+| Spider only | Spider train | 8,550 | 535 | 127 min | 0.181 | 6.6 GB |
+| Spider + BIRD | Spider train + BIRD train | 17,054 | 1,066 | 301 min | 0.182 | 6.8 GB |
+| Sample-values ablation | Spider train with sample values | 8,386 | 525 | 216 min | 0.177 | 7.2 GB |
+| Exploratory: plan, then SQL | Spider train + sqlglot plans | 8,550 | 535 | 140 min | 0.089 | 6.9 GB |
 
-Each setting was trained once. Track A ran the Spider-only, sample-values and plan runs on Nov 30 and the Spider + BIRD run on Dec 2, on Track C's behalf. The exact commands and logs are in `text2sql_shared/trained/runs/`. Training loss is not comparable across rows, because the data and prompts differ.
+Each setting was trained once. Track A ran the Spider-only, sample-values and plan runs on Nov 30 and the Spider + BIRD run on Dec 2, on Track C's behalf. The exact commands and logs are in `text2sql_shared/trained/runs/`. Mean train loss is the trainer's average training loss over the whole run (`train_loss` in each run's `run_config.json`), and peak memory is the `peak_gpu_mem_gb` recorded there; all four runs report a Tesla T4. Loss is not comparable across rows, because the data and prompts differ. The saved configs of the three later runs record 4-bit quantization and gradient checkpointing; the Spider-only run was made with an earlier version of the script and its config does not record those fields.
 
-**Memory and throughput.** Qwen's vocabulary has 152k tokens, so the logits for even a few long rows take gigabytes. With a micro-batch of 4 the first (longest) batch runs out of memory on a T4, so we use a micro-batch of 1 with 16 gradient-accumulation steps; peak memory is 5.6 GB. A step of 16 rows takes about 14 s, and the 4-bit kernels, not the batch size, limit the speed. Computing the loss only on target positions gives the same loss and gradients as the standard loss (1.031540 in both, checked on GPU) with about 10x less logits memory. On a fp16 base, plain LoRA is 1.35x faster (10.0 vs 13.5 s per step), but we keep QLoRA as planned.
+**Memory and throughput.** Qwen's vocabulary has 152k tokens, so the logits for even a few long rows take gigabytes. With a micro-batch of 4 the first (longest) batch runs out of memory on a T4, so we use a micro-batch of 1 with 16 gradient-accumulation steps. The recorded peak GPU memory of the four runs is 6.6 to 7.2 GB. The time per optimizer step (16 rows), from each run's time and step count, was 14.2 s for Spider-only, 16.9 s for Spider + BIRD, 24.7 s with sample values and 15.7 s for plan-then-SQL. In a separate 12-step throughput test, the 4-bit kernels rather than the batch size limited the speed. The three later runs used the standard loss (`loss: full` in their configs), which computes logits at every position of the sequence while the prompt tokens are masked out of the loss; the Spider-only config does not record its loss mode. The script also has a target-only option that computes logits only at SQL positions; in a GPU check it gave the same loss as the standard loss (1.031540 in both) with about 10x less logits memory, but these runs did not use it. On a fp16 base, plain LoRA was 1.35x faster in the throughput test (10.0 vs 13.5 s per step), but the plan specifies QLoRA, so every run uses it.
 
-**What training bought.** Section 7 has the numbers: fine-tuning on Spider adds about 11 points on Spider dev and 7–12 on the robustness sets; adding BIRD adds 12.7 points on BIRD dev (23.1 to 35.8) at no cost on the Spider sets. The exploratory plan-then-SQL run (the model first writes a query plan derived from the gold SQL) gave no gain on any set (Section 7.5).
+**What training bought.** Execution accuracy from Track B's frozen results (Section 7). Fine-tuning on Spider raises Spider dev from 60.4 to 71.5 (+11.1), Spider-Syn from 46.8 to 56.2 (+9.4), Spider-Realistic from 49.0 to 61.4 (+12.4) and Spider-DK from 48.5 to 56.9 (+8.4). Adding BIRD to the training data raises BIRD dev from 23.1 to 35.8 (+12.7; Spider-only fine-tuning had raised it from 18.4 to 23.1). On the four Spider sets the Spider + BIRD model differs from the Spider-only model by −0.5 to +1.3 points, and none of the differences is significant (paired tests, p = 0.29 to 1.00). The exploratory plan-then-SQL run (the model first writes a query plan derived from the gold SQL) gave no gain on any set (Section 7.5).
 
 **Limitations of the training study.** One seed per setting, so the paired tests in Section 7 cover which questions were sampled, not run-to-run variation. One model size. The sample-values run kept 1.9% fewer rows than its plain counterpart, which if anything works against it.
 
@@ -264,6 +264,32 @@ TODO. Plan:
 2. Each person labels 25 into: wrong table/column, wrong join, value mismatch, aggregation/grouping, other.
 3. Report a table of counts per category and set, plus 3–5 short examples.
 4. Link back to the results: e.g. do `no such column` errors match the sample-values gains, and are BIRD failures mostly value mismatches?
+
+### 8.1 Track C's 25 failures
+
+*Written by C. Tracks A, B and D add their own 25 and the combined table. The sheet (`analysis/errors_C.csv`) holds 100 failures of `spider_bird_1p5b_plain +retry` sampled with seed 20261204, 20 per eval set; Track C's 25 are 5 per set. We labeled each failure by reading the gold and predicted SQL, then ran both on the real database (read-only, 30 s limit) to check each label against the actual results.*
+
+Of the 25 failures, 22 ran and returned a wrong result, and 3 raised an error (2 `no such column`, 1 `no such table`).
+
+| Category | Spider dev | Syn | Realistic | DK | BIRD dev | All |
+|---|---:|---:|---:|---:|---:|---:|
+| wrong table/column | 1 | 2 | 2 | 0 | 3 | 8 |
+| wrong join | 2 | 0 | 1 | 2 | 1 | 6 |
+| value mismatch | 1 | 1 | 0 | 1 | 1 | 4 |
+| aggregation/grouping | 0 | 1 | 0 | 2 | 0 | 3 |
+| other | 1 | 1 | 2 | 0 | 0 | 4 |
+
+With only 25 rows (5 per set), these counts show what kinds of failures occur, not how common each is.
+
+- **Wrong table, column or join is the largest group (14 of 25).** In several the query returns a different answer from the gold because it reads the wrong table. For example, for "Which language is the most popular in Aruba?" (`spider_dev_0712`) the model looks up Aruba in `city`, which returns 0 rows, where the gold uses `country` and returns `Papiamento`. In `spider_syn_dev_0195` ("How many airways are from USA?") it queries `airports` and counts 0, where the gold queries `AIRLINES` and counts 12.
+- **Value mismatch (4 of 25) comes from the string in the filter, not the query structure.** In `spider_dev_0113` the model writes `'France'` but the stored value is `france` (exact matches 0, case-insensitive 1), so the count is 0 where the gold gives 3. `bird_dev_0839` has the same cause (`'brown'` vs stored `Brown`; 0 rows vs 91). In `spider_dk_dev_0511` the model writes `'French'`, which is in no column (the stored value is `France`), and `spider_syn_dev_1025` invents a `Citizenship = 'Vocalist'` filter whose value is also in no column.
+- **Two failures return the right rows in the wrong order** (`spider_dk_dev_0385`, `spider_dk_dev_0412`): the question asks for ascending age, and the model sorts by the wrong column or in the wrong direction.
+- **One failure is a gold-query problem, not a model error** (`spider_realistic_dev_0192`). The gold filter compares against a lowercase string that does not equal the stored `Little Lever Urban District`, so it excludes nobody and returns 7 teachers. The model's query excludes the one matching teacher and returns 6, which is the correct answer to the question. It is counted as a failure because the harness compares against the gold.
+
+### 8.2 Decisions and limits of this analysis
+
+- Categories are our judgment from the SQL and its results. Several failures fit two categories; we recorded the main one and noted the other in the `notes` column.
+- We did not test whether these failures are fixed by sample values, so we make no claim linking them to the ablation in Section 7.3.
 
 ## 9 Limitations and conclusion
 
