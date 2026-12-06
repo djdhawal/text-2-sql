@@ -21,7 +21,9 @@ For each row, compare `pred_sql` with `gold_sql` (and `pred_error`, if the query
   - `other`: anything else (explain in `notes`)
 - `notes`: one short line on what went wrong. If two categories apply, pick the main one and mention the other here.
 
-Edit only your own file, keep the columns as they are, and open a PR. When all four are in:
+`errors_C.csv` is final (Track C, checked by running gold and predicted SQL on the databases). `errors_A.csv`, `errors_B.csv` and `errors_D.csv` have first-pass labels from reading the SQL (Track A, Dec 4), so Tracks B and D **review** their own file: change any `category` or `notes` you disagree with. Edit only your own file, keep the columns as they are, and open a PR.
+
+Notes on `other` start with a tag so section 8 can split it: `set logic` (OR/AND/!= where INTERSECT/EXCEPT/NOT IN is needed), `filter` (a spurious or missing condition), `output columns`, `gold issue` (the gold SQL is questionable; the prediction may be right), `syntax`, `unclear`. Conventions: using the wrong table or column entirely is `wrong table/column`; the right tables joined wrongly or not at all is `wrong join`; `ORDER BY` direction (e.g. "oldest") is `aggregation/grouping`. When all four are in:
 
 ```bash
 python scripts/sample_failures.py tally --out-dir analysis
