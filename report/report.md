@@ -1,32 +1,12 @@
 # Schema-Aware Fine-Tuning for Text-to-SQL: How Far Does a 1.5B Model Generalize?
 
-*Final project report, draft skeleton (Dec 3, 2026). Track D leads the report; each person writes their own track's section. Due Dec 6.*
-
-> **How to edit:** work on a branch and open a PR, as for code. Each section names its owner. Replace every `TODO` and delete these notes before submitting. All numbers come from Track B's harness (`scripts/evaluate.py`) unless a section says otherwise. If a number changes, update it here and in `docs/`.
-
-| Section | Owner | Status |
-|---|---|---|
-| Abstract, 1 Introduction, 9 Conclusion | D (lead), everyone reviews | Draft below, finish last |
-| 2 Related work | All (one paragraph per track) | Evaluation paragraph (B) drafted; others TODO |
-| 3 Data and prompt | A | TODO, outline below |
-| 4 Training | C (A ran the runs) | Draft below (C to review) |
-| 5 Inference and execute-and-retry | D | Draft below |
-| 6 Evaluation | B | Draft below |
-| 7 Results | D | Draft below; row 4 pending |
-| 8 Error analysis | A leads, 25 failures per person | TODO (Dec 5) |
-| Appendix: reproduction | All | Outline below |
-
----
+*Final project report, December 6, 2026.*
 
 ## Abstract
 
-*Owner: D. Write last.*
-
-TODO (about 150 words): task; model (Qwen2.5-Coder-1.5B, QLoRA, one T4); data (Spider + BIRD train); evaluation on five held-out sets that each test a different kind of generalization; headline numbers (fine-tuning +11 points on Spider dev; adding BIRD +12.7 on BIRD dev; sample values +3 to +5 on the robustness sets; execute-and-retry +0.6 to +1.5 on the base model but only +0.0 to +0.1 on the fine-tuned model); one-sentence takeaway.
+We fine-tune a small open code model, Qwen2.5-Coder-1.5B, for SQLite text-to-SQL with QLoRA on a single T4 GPU, training on Spider and BIRD. We evaluate it on five held-out sets, each testing a different kind of generalization: unseen databases (Spider dev), larger and messier databases (BIRD dev), synonym substitution (Spider-Syn), questions that don't name the columns (Spider-Realistic) and questions that need domain knowledge (Spider-DK). Fine-tuning raises execution accuracy by 11 points on Spider dev and by 8 to 12 on the robustness sets. Adding BIRD to the training data raises BIRD dev by 12.7 points with no loss on Spider. Example column values in the schema add 3 to 5 points on the robustness sets but nothing on Spider dev. Execute-and-retry, which regenerates a query that fails to run, adds 0.6 to 1.5 points to the base model and at most one question per set to the fine-tuned model. An analysis of 100 failures shows why: 81 of them run without error but read the wrong table or column, join wrongly or filter on the wrong value. Schema-aware fine-tuning on varied data generalizes well; execution feedback, without training the model to use it, does not.
 
 ## 1 Introduction
-
-*Owner: D.*
 
 Text-to-SQL maps a natural-language question and a database schema to an executable SQL query. Large models do well on standard benchmarks, but a model that is useful in practice has to work on databases it has never seen, with messy values, and with questions that do not use the schema's own words.
 
@@ -34,39 +14,75 @@ We fine-tune a small open code model, Qwen2.5-Coder-1.5B, with QLoRA on a single
 
 **Thesis:** schema-aware fine-tuning on varied data produces a text-to-SQL model that holds up on unseen databases, and execution feedback closes part of the remaining gap.
 
-**Contributions** (TODO: tighten once the results are final):
+**Contributions:**
 
 1. A shared pipeline (data, training, inference, evaluation) with a leakage check that keeps every evaluation database out of training. It found three Spider/BIRD overlaps.
-2. Fine-tuning results on five evaluation sets, with paired significance tests.
+2. Fine-tuning results on five evaluation sets, with paired significance tests: +11 points on Spider dev, and +12.7 on BIRD dev from adding BIRD to the training data.
 3. A sample-values ablation: example column values in the schema help where questions don't name the column.
 4. An execute-and-retry loop that uses only the prediction's own execution, never the gold answer, and an analysis of why its gain is small.
-5. An error analysis of 100 failures of the best model.
+5. An error analysis of 100 failures of the best model, which shows that most failures run without error and so are out of reach of execution feedback.
 
 ## 2 Related work
 
-*Owner: all, one paragraph per track. Check every citation before submitting.*
-
-- **Benchmarks:** Spider (Yu et al., 2018); BIRD (Li et al., 2023); Spider-Syn (Gan et al., 2021); Spider-Realistic (Deng et al., 2021); Spider-DK (Gan et al., 2021). TODO (A)
+- **Benchmarks.** Spider (Yu et al., 2018) is the standard cross-domain text-to-SQL benchmark: about 10,000 questions over 200 databases, split so that the dev databases never appear in training, which tests generalization to unseen schemas. BIRD (Li et al., 2023) uses larger, real-world databases with dirty values and adds external-knowledge hints ("evidence") to each question; models score far lower on it than on Spider. Three variants of Spider dev test robustness to how the question is phrased. Spider-Syn (Gan et al., 2021a) replaces schema words in the question with synonyms, so the question no longer matches the column names. Spider-Realistic (Deng et al., 2021) removes explicit mentions of column names. Spider-DK (Gan et al., 2021b) adds questions that need domain knowledge, such as knowing that "oldest" means the earliest birth date. Together they let us separate generalization to new databases from robustness to the wording of the question.
 - **Evaluation** (B). Spider introduced two metrics: exact set match, which compares the predicted and gold queries clause by clause, and execution accuracy, which compares their results (Yu et al., 2018). Exact match rejects correct queries written differently from the gold. Execution accuracy accepts wrong queries whose result happens to match on the one database provided. Zhong et al. (2020) reduce those false positives with test-suite accuracy: each query is run on a set of distilled databases built to tell close queries apart, and their `result_eq` matching rule is the one we use. BIRD (Li et al., 2023) reports execution accuracy with a simpler set comparison, plus a valid efficiency score that also rewards fast queries. We report execution accuracy with the test-suite matching rule on all five sets and BIRD's own rule on BIRD dev (section 6).
 - **Parameter-efficient fine-tuning** (C). LoRA (Hu et al., 2021) keeps the pretrained weights fixed and trains small low-rank matrices added to each Transformer layer, so only a small share of the parameters is trained. QLoRA (Dettmers et al., 2023) backpropagates gradients through a frozen 4-bit quantized model into LoRA adapters, using three techniques: the 4-bit NormalFloat (NF4) data type, double quantization of the quantization constants, and paged optimizers that avoid memory spikes during gradient checkpointing. Our training script uses all three (4-bit NF4 with double quantization, and paged 8-bit AdamW), which lets a 1.5B model train on one T4. The base model is Qwen2.5-Coder-1.5B (Hui et al., 2024), part of a series of code models from 0.5B to 32B parameters built on the Qwen2.5 architecture and further pretrained on over 5.5 trillion tokens. We did not compare QLoRA with full fine-tuning or with other adapter methods, so we cannot say what it costs in accuracy here.
-- **Execution feedback and self-correction:** e.g. self-debugging with execution results (Chen et al., 2023); execution-guided decoding. TODO (D)
+- **Execution feedback and self-correction.** Execution-guided decoding (Wang et al., 2018) runs partial queries during decoding and discards candidates that fail or return nothing. Self-debugging (Chen et al., 2023) prompts a large model to explain its code and revise it using execution results, and DIN-SQL (Pourreza and Rafiei, 2023) adds a self-correction step to a prompted pipeline. These methods rely on large models that follow instructions well, or on search over many candidates. Our execute-and-retry loop is the simplest version: one greedy regeneration with the SQLite error message, using only the prediction's own execution. We test whether it helps a small fine-tuned model that was never trained to read error messages (Sections 5 and 7.4).
 
 ## 3 Data and prompt
 
-*Owner: A. Sources: `docs/formats.md`, `docs/training_notes.md`.*
+**Datasets.** We train on Spider train and BIRD train and evaluate on five held-out sets. Each file is a JSONL of examples with one shared format (`docs/formats.md`): an id, the database, the question, the serialized schema and the gold SQL. For BIRD, the question carries the dataset's evidence as a `Hint:` line.
 
-TODO. Suggested content:
+| Set | Use | Rows | Tests |
+|---|---|---:|---|
+| Spider train | Training | 8,550 | |
+| BIRD train | Training (Spider + BIRD model) | 8,968 | |
+| Spider dev | Evaluation | 1,034 | Unseen databases |
+| BIRD dev | Evaluation | 1,534 | Unseen, larger and dirtier databases |
+| Spider-Syn | Evaluation | 1,034 | Synonyms for schema words |
+| Spider-Realistic | Evaluation | 508 | No explicit column mentions |
+| Spider-DK | Evaluation | 535 (534 scored) | Domain knowledge |
 
-- **Datasets and sizes.** Training: Spider train (8,550 rows), BIRD train (8,968 after cleaning). Evaluation: Spider dev (1,034), BIRD dev (1,534), Spider-Syn (1,034), Spider-Realistic (508), Spider-DK (535).
-- **Shared formats:** the example and prediction JSONL files, and one prompt template (v1).
-- **Schema serialization:** tables, typed columns, primary and foreign keys; the optional sample values (up to 3 per column).
-- **Leakage check:** no evaluation database in training, by name, schema hash or similar schema, plus no near-duplicate questions. Three overlaps found: `formula_1`, `soccer_1` ~ `european_football_2`, and `world` ~ `world_1`.
-- **Gold quirks:** `spider_dk_dev_0076` (syntax error, excluded); two slow BIRD queries.
-- **Prompt lengths:** why BIRD with sample values does not fit a T4, and why the ablation is Spider-only.
+Training counts are after cleaning: we drop rows whose gold SQL fails to run (3 in Spider train, 361 in BIRD train) and the rows removed by the leakage check below.
+
+**Prompt.** Every system uses one prompt template (v1, in `t2s/schema.py`):
+
+```
+### SQLite database schema
+{schema_text}
+
+### Question
+{question}
+
+### SQL
+```
+
+The schema has one line per table, listing each column with its declared type and marking primary keys, followed by the foreign keys:
+
+```
+table stadium: stadium_id (INTEGER, primary key), name (TEXT), capacity (INTEGER)
+table concert: concert_id (INTEGER, primary key), stadium_id (TEXT)
+foreign keys:
+  concert.stadium_id -> stadium.stadium_id
+```
+
+For the sample-values ablation, each column also lists up to 3 distinct values read from the database, with text values cut to 40 characters, for example `country (TEXT) [examples: 'France', 'USA']`. Only the schema text changes; ids, questions and gold SQL are identical.
+
+**Leakage check.** No evaluation database may appear in training. `scripts/check_leakage.py` flags a training and an evaluation database as the same if they share a name, have an identical schema, or have a similar schema (at least 8 shared table and column names, covering at least 80% of the smaller database's columns). The last rule catches one source database reused under a new name. It also flags near-duplicate questions (identical after normalization, or token-set Jaccard similarity of 0.9 or more). Spider and BIRD are not disjoint, and the check found three overlaps:
+
+| Training database | Evaluation database | Match |
+|---|---|---|
+| Spider train `formula_1` | BIRD dev `formula_1` | Same name (Ergast F1 data) |
+| Spider train `soccer_1` | BIRD dev `european_football_2` | Similar schema (Kaggle European Soccer) |
+| BIRD train `world` | Spider dev `world_1` | Similar schema (MySQL `world` sample database) |
+
+Every training row on these databases was removed, as were 12 near-duplicate Spider train questions: 106 Spider train rows and the BIRD `world` rows in all.
+
+**Gold quirks.** One Spider-DK gold query has a syntax error (`spider_dk_dev_0076`), so that question is excluded for every system. Two BIRD dev gold queries take more than 30 s on a Colab CPU (`bird_dev_0518`, `bird_dev_0701`); the harness gives gold queries 1,800 s so they are scored on any machine (Section 6.2).
+
+**Prompt length.** Counted with the Qwen tokenizer (prompt, gold SQL and end-of-sequence token), the median training row is 301 tokens for Spider and 518 for BIRD. Every Spider row fits in 3,072 tokens, and 94.8% of BIRD rows do. Sample values make prompts much longer, most of all on BIRD, whose databases have many wide text columns: BIRD train goes from a median of 518 to 1,591 tokens, with 16.5% of rows over 3,072, and BIRD dev from 567 to 2,505. Rows that long don't fit in T4 memory for training, and dropping them would remove the largest schemas and bias the comparison. So the sample-values ablation is run on Spider only (Section 7.3).
 
 ## 4 Training
-
-*Owner: C. Source: `docs/training_notes.md`.*
 
 **Method.** We fine-tune Qwen2.5-Coder-1.5B (base) with QLoRA on one NVIDIA T4 (which has no bf16 and no FlashAttention-2). The base model is loaded in 4-bit NF4 with double quantization and fp16 compute. LoRA adapters (r = 16, alpha = 32, dropout 0.05) sit on every attention and MLP projection (q, k, v, o, gate, up, down): 18.5M trainable parameters, 1.2% of the model. The model reads the prompt (schema + question, prompt v1) and the loss is computed on the SQL and end-of-sequence tokens only. We train for one epoch with an effective batch of 16, paged 8-bit AdamW, learning rate 2e-4 with a cosine schedule and 3% warmup, length-grouped batches and gradient checkpointing. All runs use seed 42.
 
@@ -91,8 +107,6 @@ Each setting was trained once. Track A ran the Spider-only, sample-values and pl
 
 ## 5 Inference and execute-and-retry
 
-*Owner: D. Sources: `scripts/predict.py`, `docs/retry.md`.*
-
 **Inference.** For every system we decode greedily in fp16, with the LoRA weights merged into the base model. We batch prompts by length and stop at the first `###` section header. A post-processing step takes one SQL statement from the generation: it strips code fences and cuts at the first `;` outside quotes and comments. Every system uses the same prompt (v1), except the ablation, which uses the sample-values schema.
 
 **Execute-and-retry.** After the first attempt, we run each predicted query read-only on its own database, with a 30 s timeout. If the query raises an SQL error, times out, or is empty, the model gets **one** more attempt from a retry prompt. The retry prompt is the original prompt with two sections inserted before `### SQL`:
@@ -107,11 +121,9 @@ Each setting was trained once. Track A ran the Spider-only, sample-values and pl
 
 Only the prediction is executed to decide whether to retry. The gold query is never used, since using it would leak the answer. So a query that runs but returns the wrong rows is never retried: the loop can only fix queries that fail outright. That share of first attempts (9–15% per set, mostly `no such column`) caps the possible gain. The retry is written as a second prediction row (`attempt: 1`), and the harness scores the first attempt and the with-retry result side by side.
 
-TODO (D): one sentence on cost: under 2 minutes per evaluation set on a T4, since only failing queries are regenerated.
+Retry is cheap because only failing queries are regenerated: on the base model, generation took under 2 minutes per evaluation set on a T4 (about 2 examples/s).
 
 ## 6 Evaluation
-
-*Owner: B. Source: `docs/evaluation.md`.*
 
 Every number in this report comes from one evaluation harness (`scripts/evaluate.py`), applied the same way to every system and every evaluation set. Its input is a folder of prediction files. Its output is the results table, the breakdowns below, and one row per question that the significance tests and the error analysis read.
 
@@ -180,8 +192,6 @@ Zhong et al. (2020) reduce these false positives by running each query on a suit
 
 ## 7 Results
 
-*Owner: D. Numbers from `docs/training_notes.md` (Dec 2 official table) and `docs/retry.md` (Dec 3).*
-
 ### 7.1 Main table
 
 Execution accuracy (%). All models are Qwen2.5-Coder-1.5B, greedy decoding, prompt v1.
@@ -248,68 +258,86 @@ On the best fine-tuned model (Spider + BIRD, row 4):
 
 On the fine-tuned model retry does almost nothing: 3 questions fixed across all five sets. Fine-tuning makes the model more confident in its first answer, so it repeats the failed query even more often (77–96% against about 70% for the base model). On BIRD dev, 275 of the 311 failures are `no such column`, so the error-feedback idea targets the right failures; the model just doesn't use the feedback.
 
-TODO (D): if time allows, test whether a richer error message (listing the table's real columns) or rejecting a repeated query helps.
-
 ### 7.5 Exploratory: plan, then SQL
 
 The model first writes a query plan derived from the gold SQL with sqlglot, then the SQL. On Spider dev this gives 71.5, Syn 56.6, Realistic 61.6, DK 55.8: no gain over plain SQL on any set. The plan is a function of the SQL, so it carries no information the SQL doesn't.
 
 ## 8 Error analysis
 
-*Owner: A leads; 25 failures per person; signed off by D. Due Dec 5.*
+We sampled 100 failures of the best system, the Spider + BIRD model with execute-and-retry (row 4), from the harness's per-question rows: 20 from each evaluation set, with seed 20261204 (`scripts/sample_failures.py`). A failure is a scored question the system got wrong; questions whose gold query fails are already excluded. Each failure was given one of five categories, with a one-line note:
 
-TODO. Plan:
+- **wrong table/column:** the query uses a table or column that doesn't exist, or the wrong one;
+- **wrong join:** the right tables, joined wrongly or not at all, or on the wrong key;
+- **value mismatch:** the wrong literal in a condition (spelling, case, format);
+- **aggregation/grouping:** a wrong or missing aggregate, `GROUP BY`, `HAVING`, `DISTINCT`, `ORDER BY` or `LIMIT`;
+- **other:** anything else, with a tag in the note (set logic, filter, output columns, gold issue, syntax, unclear).
 
-1. Take 100 failures of the best model (row 3 or row 4) from the harness's per-question rows (`rows/<system>__<set>.rows.jsonl`), sampled across all five sets. Use a fixed seed and record it here.
-2. Each person labels 25 into: wrong table/column, wrong join, value mismatch, aggregation/grouping, other.
-3. Report a table of counts per category and set, plus 3–5 short examples.
-4. Link back to the results: e.g. do `no such column` errors match the sample-values gains, and are BIRD failures mostly value mismatches?
+The labels are in `analysis/errors_A.csv` to `errors_D.csv`.
 
-### 8.1 Track C's 25 failures
-
-*Written by C. Tracks A, B and D add their own 25 and the combined table. The sheet (`analysis/errors_C.csv`) holds 100 failures of `spider_bird_1p5b_plain +retry` sampled with seed 20261204, 20 per eval set; Track C's 25 are 5 per set. We labeled each failure by reading the gold and predicted SQL, then ran both on the real database (read-only, 30 s limit) to check each label against the actual results.*
-
-Of the 25 failures, 22 ran and returned a wrong result, and 3 raised an error (2 `no such column`, 1 `no such table`).
+### 8.1 What goes wrong
 
 | Category | Spider dev | Syn | Realistic | DK | BIRD dev | All |
 |---|---:|---:|---:|---:|---:|---:|
-| wrong table/column | 1 | 2 | 2 | 0 | 3 | 8 |
-| wrong join | 2 | 0 | 1 | 2 | 1 | 6 |
-| value mismatch | 1 | 1 | 0 | 1 | 1 | 4 |
-| aggregation/grouping | 0 | 1 | 0 | 2 | 0 | 3 |
-| other | 1 | 1 | 2 | 0 | 0 | 4 |
+| wrong table/column | 6 | 7 | 12 | 4 | 9 | **38** |
+| wrong join | 5 | 1 | 1 | 6 | 2 | 15 |
+| value mismatch | 4 | 1 | 1 | 5 | 5 | 16 |
+| aggregation/grouping | 1 | 2 | 2 | 5 | 1 | 11 |
+| other | 4 | 9 | 4 | 0 | 3 | 20 |
 
-With only 25 rows (5 per set), these counts show what kinds of failures occur, not how common each is.
+The 20 `other` failures split into set logic (6), filter (5), gold issue (5), output columns (2), syntax (1) and unclear (1). With 20 failures per set, the per-set counts show which kinds of failure occur where, not precise rates.
 
-- **Wrong table, column or join is the largest group (14 of 25).** In several the query returns a different answer from the gold because it reads the wrong table. For example, for "Which language is the most popular in Aruba?" (`spider_dev_0712`) the model looks up Aruba in `city`, which returns 0 rows, where the gold uses `country` and returns `Papiamento`. In `spider_syn_dev_0195` ("How many airways are from USA?") it queries `airports` and counts 0, where the gold queries `AIRLINES` and counts 12.
-- **Value mismatch (4 of 25) comes from the string in the filter, not the query structure.** In `spider_dev_0113` the model writes `'France'` but the stored value is `france` (exact matches 0, case-insensitive 1), so the count is 0 where the gold gives 3. `bird_dev_0839` has the same cause (`'brown'` vs stored `Brown`; 0 rows vs 91). In `spider_dk_dev_0511` the model writes `'French'`, which is in no column (the stored value is `France`), and `spider_syn_dev_1025` invents a `Citizenship = 'Vocalist'` filter whose value is also in no column.
-- **Two failures return the right rows in the wrong order** (`spider_dk_dev_0385`, `spider_dk_dev_0412`): the question asks for ascending age, and the model sorts by the wrong column or in the wrong direction.
-- **One failure is a gold-query problem, not a model error** (`spider_realistic_dev_0192`). The gold filter compares against a lowercase string that does not equal the stored `Little Lever Urban District`, so it excludes nobody and returns 7 teachers. The model's query excludes the one matching teacher and returns 6, which is the correct answer to the question. It is counted as a failure because the harness compares against the gold.
+**Most failures run without error.** 81 of the 100 queries run and return a wrong result. Only 19 raise an error: 16 `no such column`, 1 `no such table`, 1 syntax error and 1 other. Since this is the system with retry, each of those 19 was already retried once and failed again. Execute-and-retry can only act on queries that fail outright, so at best it reaches about a fifth of the failures (Section 7.4). The clearest case is the column `PetType` in the pets database, which the model writes as `pet_type` in 5 of the 100 failures, across three sets. Each raises `no such column: pet_type`, and the retried query still uses the same name.
+
+**Reading the schema wrongly is the largest group (53 of 100: 38 wrong table or column, 15 wrong join).** Often the query is valid and plausible, but it reads the wrong table. For "Which language is the most popular in Aruba?" (`spider_dev_0712`) the model looks up Aruba in `city`, which returns no rows, where the gold uses `country` and returns `Papiamento`. In `spider_syn_dev_0195` ("How many airways are from USA?") it counts rows in `airports` and returns 0, where the gold counts `AIRLINES` and returns 12. In joins, the typical error is to skip a table, so a column is read from a table that doesn't have it (`spider_dk_dev_0504`, `no such column`), or a foreign-key id is compared with a name (`spider_dk_dev_0213` compares the airline id in `flights` with the text `'JetBlue'`).
+
+**The paraphrased sets fail the way their changes predict.** Spider-Realistic removes column names from the question, and it has the most wrong-column failures (12 of 20). For example, "US territory nations" is read as `Continent = 'North America'` where the gold uses `GovernmentForm = 'US Territory'` (`spider_realistic_dev_0362`). Spider-Syn swaps schema words for synonyms, and the model often turns the synonym into an invented filter: "vocalists" becomes `Is_male = 0` (`spider_syn_dev_0002`) or `Citizenship = 'Vocalist'` (`spider_syn_dev_1025`). These are the failures that sample values could help with, and sample values do raise accuracy on these sets (Section 7.3). We did not rerun these 100 failures with sample values, so this link is a hypothesis, not a measured result.
+
+**Value mismatches come from how values are stored.** Comparisons on text in SQLite are case-sensitive. In `spider_dev_0113` the model writes `'France'` where the stored value is `france`, so it counts 0 where the gold counts 3. In `bird_dev_0839`, `'brown'` against the stored `Brown` returns 0 rows instead of 91. Elsewhere the model shortens a name (`'JetBlue'` for `'JetBlue Airways'`, `spider_dk_dev_0179`) or ignores a format that BIRD's evidence gives (`'Euro'` for `'EUR'` in `bird_dev_1487`; `'double bond'` for `'='` in `bird_dev_0294`). Spider-DK and BIRD dev have the most value mismatches, 5 each. Even so, BIRD failures are mostly not value mismatches: 9 of its 20 are a wrong table or column, often a similar column in another table, such as `pitStops.time` (time of day) for `duration` in `bird_dev_1007`.
+
+**Spider-DK's domain knowledge often shows up as sort order.** Four of its five aggregation/grouping failures return the right rows in the wrong order: "oldest" and "youngest" need to be mapped to the direction of a sort on a birth date or founding year, and the model gets the direction or the column wrong (`spider_dk_dev_0343`, `0385`, `0407`, `0412`).
+
+**Some failures are gold-query problems.** In 5 of the 100, the gold query is questionable and the prediction may be right. In `spider_realistic_dev_0192` the gold filter compares against a lowercase string that never matches the stored `Little Lever Urban District`, so it excludes nobody; the model's query excludes the one matching teacher, which answers the question correctly. In `spider_dev_0961` the gold uses `max(age)` for "youngest". These count against the model because the harness compares with the gold, so the error rate is slightly overstated (see also Section 6.7).
 
 ### 8.2 Decisions and limits of this analysis
 
-- Categories are our judgment from the SQL and its results. Several failures fit two categories; we recorded the main one and noted the other in the `notes` column.
-- We did not test whether these failures are fixed by sample values, so we make no claim linking them to the ablation in Section 7.3.
+- The 25 failures in `errors_C.csv` were labeled by reading the SQL and then checked by running the gold and predicted queries on the real databases (read-only, 30 s limit). The other 75 were labeled from the SQL alone. As a consistency check, we labeled C's 25 independently from the SQL alone: the two labelings agree on 20 of 25. Four of the five disagreements are between wrong table/column, wrong join and aggregation/grouping; the fifth is an invented filter value labeled `other` in one and `value mismatch` in the other.
+- Many failures fit two categories. We recorded the main one and noted the other. By convention, a wrong table counts as `wrong table/column`, the right tables joined wrongly as `wrong join`, and a wrong sort direction as `aggregation/grouping`.
+- One failure (`bird_dev_1032`) looks equivalent to the gold query when read and is labeled `unclear`; it was not checked on the database.
+- 20 failures per set give coarse counts. A 95% interval on a count of 12 of 20 is roughly 36% to 81%.
 
 ## 9 Limitations and conclusion
 
-*Owner: D, everyone reviews.*
+**Limitations.**
 
-TODO. Points to cover:
+- **One model size and one seed.** Every result is for Qwen2.5-Coder-1.5B, and each setting was trained once with seed 42. The paired tests account for which questions are in each evaluation set, not for variation between training runs.
+- **The sample-values ablation is Spider-only.** With sample values, BIRD prompts are too long to train on a T4 without dropping the largest schemas (Section 3), so we don't know whether sample values help on BIRD.
+- **Execution accuracy on one database.** A wrong query can return the gold result by coincidence, most often when the gold result is empty (Section 6.7), and a few gold queries are themselves questionable (Section 8). Our numbers are an upper bound on what test-suite accuracy would give.
+- **Retry only reaches failing queries.** It only fires when a query fails to run, which is 9–15% of first attempts and 19 of the 100 failures we analyzed. We did not test richer feedback, such as listing a table's real columns in the error message or rejecting a repeated query, nor training the model on retry examples.
+- **The error analysis is a sample.** 100 failures, 20 per set, mostly labeled from the SQL alone (Section 8.2).
 
-- One model size (1.5B) and one training seed per setting: the significance tests cover question sampling, not seed-to-seed variation.
-- The sample-values ablation is Spider-only (BIRD prompts too long for a T4).
-- Execution accuracy can count a query correct by coincidence; we use a single database per question, not the test-suite metric's distilled databases.
-- Retry only covers queries that fail outright, about 10–15% of questions.
-- Conclusion: restate the thesis against the evidence. Fine-tuning and data variety clearly help; execution feedback helps only a little without training on it.
+**Conclusion.** Our thesis was that schema-aware fine-tuning on varied data produces a text-to-SQL model that holds up on unseen databases, and that execution feedback closes part of the remaining gap. The first half holds. QLoRA fine-tuning of a 1.5B model on one T4 raises execution accuracy by 11 points on Spider dev and by 8 to 12 points on the three robustness sets, and adding BIRD to the training data raises BIRD dev by 12.7 points at no cost on Spider. Showing the model example values helps where the question doesn't use the schema's words. But every model remains 10 to 15 points lower on the robustness sets than on Spider dev. The second half does not hold for our setup. Execute-and-retry adds at most 1.5 points to the base model and almost nothing to the fine-tuned one, because the model usually repeats the failed query, and because most failures are valid queries that read the wrong table, column or value and never raise an error. Closing the remaining gap will need better grounding in the schema and its values, such as sample values for BIRD or schema linking, rather than error messages alone. Training the model to use execution feedback is the natural next step for the retry loop.
 
 ## Appendix: reproduction
-
-*Owner: all.*
 
 - **Data:** `notebooks/track_a_datasets.ipynb` builds every example file; the shared Drive folder `text2sql_shared` holds the outputs.
 - **Training:** `scripts/train_qlora.py`. The exact commands are in `text2sql_shared/trained/runs/*.sh`.
 - **Inference:** `scripts/predict.py`.
 - **Retry:** `notebooks/track_d_retry.ipynb`; the executed zero-shot run is in `notebooks/runs/track_d_retry_base_fp16_2026-12-03.ipynb`.
 - **Evaluation:** `notebooks/eval_results.ipynb`, which runs `scripts/evaluate.py` and `scripts/compare_models.py`.
+- **Error analysis:** `scripts/sample_failures.py sample` (seed 20261204) builds `analysis/errors_*.csv`; `scripts/sample_failures.py tally --out-dir analysis` prints the table in Section 8.
 - **Tests:** `python -m pytest`.
+
+## References
+
+- Chen, X., Lin, M., Schärli, N., and Zhou, D. (2023). Teaching large language models to self-debug. arXiv:2304.05128 (ICLR 2024).
+- Deng, X., Awadallah, A. H., Meek, C., Polozov, O., Sun, H., and Richardson, M. (2021). Structure-grounded pretraining for text-to-SQL. NAACL.
+- Dettmers, T., Pagnoni, A., Holtzman, A., and Zettlemoyer, L. (2023). QLoRA: Efficient finetuning of quantized LLMs. NeurIPS.
+- Gan, Y., Chen, X., Huang, Q., Purver, M., Woodward, J. R., Xie, J., and Huang, P. (2021a). Towards robustness of text-to-SQL models against synonym substitution. ACL-IJCNLP.
+- Gan, Y., Chen, X., and Purver, M. (2021b). Exploring underexplored limitations of cross-domain text-to-SQL generalization. EMNLP.
+- Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., and Chen, W. (2021). LoRA: Low-rank adaptation of large language models. arXiv:2106.09685 (ICLR 2022).
+- Hui, B., Yang, J., Cui, Z., et al. (2024). Qwen2.5-Coder technical report. arXiv:2409.12186.
+- Li, J., Hui, B., Qu, G., et al. (2023). Can LLM already serve as a database interface? A BIg bench for large-scale database grounded text-to-SQLs. NeurIPS Datasets and Benchmarks.
+- Pourreza, M., and Rafiei, D. (2023). DIN-SQL: Decomposed in-context learning of text-to-SQL with self-correction. NeurIPS.
+- Wang, C., Tatwawadi, K., Brockschmidt, M., Huang, P.-S., Mao, Y., Polozov, O., and Singh, R. (2018). Robust text-to-SQL generation with execution-guided decoding. arXiv:1807.03100.
+- Yu, T., Zhang, R., Yang, K., et al. (2018). Spider: A large-scale human-labeled dataset for complex and cross-domain semantic parsing and text-to-SQL task. EMNLP.
+- Zhong, R., Yu, T., and Klein, D. (2020). Semantic evaluation for text-to-SQL with distilled test suites. EMNLP.
